@@ -30,9 +30,10 @@
 #
 # Exit codes: 0 = no blocking findings, nothing to scan, or a completed --dry-run, 1 = blocking findings (per
 #             --fail-on, default CRITICAL,HIGH; an empty value only reports), 2 = tool, usage, or environment error,
-#             or an INCOMPLETE scan (a file job failed, so a clean result doesn't cover every changed file). Since cm
-#             0.17.0, setup failures have their own cm exit codes (10 credentials, 20 config, 30 reachability,
-#             40 authorization, 50 timeout); they also exit 2, with a hint for that layer.
+#             or an INCOMPLETE scan (a file job failed or an execution budget stopped the scan early, so a clean result
+#             doesn't cover every changed file). Since cm 0.17.0, setup/service failures have their own cm exit codes
+#             (10 credentials, 20 config, 30 reachability, 40 authorization, 50 budget/timeout, 60 capacity); since cm
+#             0.22.0, other runtime/CLI failures exit 2 while 1 is reserved for the CI gate. All failures exit 2 here.
 # The JSON report is written to --output (default: .codemender/last-diff-scan.json) with a .meta file next to it.
 
 set -uo pipefail
@@ -352,11 +353,35 @@ if [ "${DRY_RUN}" = true ] && [ "${RC}" -eq 0 ]; then
   exit 0
 fi
 
-# cm 0.16 marks multi-file scans INCOMPLETE when a file job fails ("N succeeded, M failed"); a clean result then
-# doesn't cover every changed file.
+# cm 0.16 marks multi-file scans INCOMPLETE when a file job fails ("N succeeded, M failed"); cm 0.22.0 also writes an
+# {"incomplete": true, "limit_reason": "duration"|"stalled", "findings": [...]} object when a budget limit stops the
+# scan early. Neither covers every changed file.
 FAILED_JOBS="$(sed -nE 's/.*\(([0-9]+) succeeded, ([0-9]+) failed\).*/\2/p' "${SCAN_LOG}" 2>/dev/null | tail -n 1)"
 INCOMPLETE=false
+BUDGET_INCOMPLETE=false
 if [ -n "${FAILED_JOBS}" ] && [ "${FAILED_JOBS}" -gt 0 ]; then
+  INCOMPLETE=true
+fi
+
+report_is_budget_incomplete() {
+  [ -s "$1" ] || return 1
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$1" 2>/dev/null <<'PY'
+import json, sys
+try:
+    data = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(1)
+sys.exit(0 if isinstance(data, dict) and data.get("incomplete") is True and isinstance(data.get("findings"), list) else 1)
+PY
+  elif command -v jq >/dev/null 2>&1; then
+    jq -e 'type == "object" and .incomplete == true and (.findings | type) == "array"' "$1" >/dev/null 2>&1
+  else
+    grep -q '"incomplete"[[:space:]]*:[[:space:]]*true' "$1" 2>/dev/null
+  fi
+}
+if report_is_budget_incomplete "${REPORT}"; then
+  BUDGET_INCOMPLETE=true
   INCOMPLETE=true
 fi
 
@@ -373,6 +398,11 @@ except Exception as exc:
     print(f"⚠️  Could not parse {report}: {exc}")
     sys.exit(0)
 if isinstance(findings, dict):
+    if findings.get("incomplete"):
+        reason = findings.get("limit_reason") or "budget"
+        unanalyzed = findings.get("unanalyzed_files") or []
+        extra = f" ({len(unanalyzed)} unanalyzed file(s) remaining)" if unanalyzed else ""
+        print(f"⚠️  Scan stopped early at {reason} limit{extra}.")
     findings = findings.get("findings", [])
 if not findings:
     print("No findings reported for this change.")
@@ -399,7 +429,7 @@ if legacy:
         print(describe(finding))
 PY
   elif command -v jq >/dev/null 2>&1; then
-    jq -r '.[] | "  \(.severity)  \(.finding_id[0:8])  \(.file_path):\(.start_line)  \(.title)"' "${REPORT}" 2>/dev/null || true
+    jq -r '(if type == "object" then .findings else . end)[] | "  \(.severity)  \(.finding_id[0:8])  \(.file_path):\(.start_line)  \(.title)"' "${REPORT}" 2>/dev/null || true
   else
     cat "${REPORT}"
   fi
@@ -424,9 +454,19 @@ PY
   fi
 }
 
+if [ "${RC}" -eq 50 ] && [ -s "${REPORT}" ] && report_is_findings "${REPORT}"; then
+  summarize
+  echo "❌ INCOMPLETE scan (exit 50): stopped at the execution budget (--duration / CM_DURATION / stall detection) before every file was checked, so a clean result isn't guaranteed. Raise -- --duration (or unset CM_DURATION / execution.duration) and re-run." >&2
+  exit 2
+fi
+
 if [ "${RC}" -eq 0 ] && [ "${INCOMPLETE}" = true ]; then
   summarize
-  echo "❌ INCOMPLETE scan: ${FAILED_JOBS} file job(s) failed (the ❌ lines above), so a clean result doesn't cover every changed file. Re-run the scan; if a large file keeps timing out, pass -- --diff-job-timeout 20m, or check: bash \"${CM_EXEC}\" health --strict" >&2
+  if [ "${BUDGET_INCOMPLETE}" = true ]; then
+    echo "❌ INCOMPLETE scan: stopped at the execution budget (--duration / CM_DURATION / stall detection) before every file was checked. Raise -- --duration (or unset CM_DURATION / execution.duration) and re-run." >&2
+  else
+    echo "❌ INCOMPLETE scan: ${FAILED_JOBS} file job(s) failed (the ❌ lines above), so a clean result doesn't cover every changed file. Re-run the scan; if a large file keeps timing out, pass -- --diff-job-timeout 20m, or check: bash \"${CM_EXEC}\" health --strict" >&2
+  fi
   exit 2
 fi
 
@@ -446,15 +486,17 @@ if [ "${RC}" -eq 0 ] || { [ "${RC}" -eq 1 ] && [ -s "${REPORT}" ]; }; then
     echo "✅ No blocking findings in the ${SCOPE} scope (--fail-on=${FAIL_ON:-<report only>}). Report: ${REPORT}"
   else
     echo "🚨 Blocking findings in the ${SCOPE} scope (--fail-on=${FAIL_ON}). Report: ${REPORT}"
-    if [ "${INCOMPLETE}" = true ]; then
+    if [ "${BUDGET_INCOMPLETE}" = true ]; then
+      echo "⚠️  The scan is also INCOMPLETE: it stopped at the execution budget (--duration / stall detection), so re-scan after fixing these findings." >&2
+    elif [ "${INCOMPLETE}" = true ]; then
       echo "⚠️  The scan is also INCOMPLETE: ${FAILED_JOBS} file job(s) failed, so re-scan after fixing these findings." >&2
     fi
   fi
   exit "${RC}"
 fi
 
-# cm 0.17.0+ exits with the failing setup layer's code (the same codes as `cm health`). Other failures, such as a flag
-# that this cm release doesn't know, exit 1 without a report: show cm's own error line for those.
+# cm 0.17.0+ exits with the failing setup layer's code (10..50, plus 60 for capacity); cm 0.22.0 exits 2 for general
+# runtime/CLI failures (exit 1 in 0.21.0 and earlier) without a report: show cm's own error line for those.
 CM_ERROR="$(sed -n 's/^Error: //p' "${SCAN_LOG}" 2>/dev/null | head -n 1)"
 DETAILS="bash \"${CM_EXEC}\" health --strict"
 case "${RC}" in
@@ -462,7 +504,8 @@ case "${RC}" in
   20) HINT="configuration: fix .codemender/config.yaml, then run cm_config_check.sh and cm_exec.sh init --verify" ;;
   30) HINT="reachability: check network access to the CodeMender endpoint (proxy, DNS, VPC Service Controls)" ;;
   40) HINT="authorization: the caller needs the Agent Platform User role (roles/aiplatform.user) on a project with CodeMender access" ;;
-  50) HINT="timeout: check the network and retry" ;;
+  50) HINT="timeout or execution budget: check the network or raise --duration / CM_DURATION, then retry" ;;
+  60) HINT="capacity: CodeMender reached its active-task or rate limit; wait briefly and retry" ;;
   *)
     if [ -n "${CM_ERROR}" ]; then
       HINT="cm said: ${CM_ERROR}"

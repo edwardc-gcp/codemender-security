@@ -189,4 +189,18 @@ STUB_CM_VERSION=0.18.0 STUB_FIND_MODE=findings capture git commit -qm "after a d
 [ "${RC}" -ne 0 ] || fail "dry run then commit: the hook must scan the staged changes: ${OUT}"
 [ "$(find_calls)" -eq 1 ] || fail "dry run then commit: expected one scan, got $(find_calls)"
 
-echo "✅ cm_git_hook.sh tests passed (13 scenarios with stub cm: install, block, reuse, fail-open, foreign hooks, pre-push, preview meta, dry run)"
+# 14. A cm 0.22.0 budget-stopped incomplete report is never reused as a clean staged scan.
+new_repo budget_meta
+bash "${HOOK_SCRIPT}" install > /dev/null
+echo 'query = "UNSAFE"' > app.py
+git add app.py
+mkdir -p .codemender
+printf '{"incomplete": true, "limit_reason": "duration", "unanalyzed_files": ["app.py"], "findings": []}\n' > .codemender/last-diff-scan.json
+printf 'scope=staged\npath=.\nbase=HEAD\nhead=%s\ntree=%s\nfail_on=CRITICAL,HIGH\nexit_code=0\ncreated_at=2026-11-17T00:00:00Z\n' \
+  "$(git rev-parse HEAD)" "$(git write-tree)" > .codemender/last-diff-scan.meta
+: > "${STUB_LOG}"
+STUB_CM_VERSION=0.22.0 STUB_FIND_MODE=findings capture git commit -qm "budget meta"
+[ "${RC}" -ne 0 ] || fail "budget meta: the hook must scan instead of reusing an incomplete report: ${OUT}"
+[ "$(find_calls)" -eq 1 ] || fail "budget meta: expected one scan, got $(find_calls)"
+
+echo "✅ cm_git_hook.sh tests passed (14 scenarios with stub cm: install, block, reuse, fail-open, foreign hooks, pre-push, preview meta, dry run, budget meta)"

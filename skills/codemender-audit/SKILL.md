@@ -109,13 +109,14 @@ Every `cm` flag, default, and environment variable is in [references/cli_referen
 | A widely used function or API contract changed | `-- --diff-max-neighbors 20 --fail-on-truncation`; for callers farther away, a deep scan of their directories after the user agrees (`cm_diff_scan.sh --depth 2` works only up to cm 0.17.0: cm 0.18.0 and later always resolve 1 hop) |
 | You want to see what a diff scan will cover before it spends tokens (cm 0.18.0 and later) | `cm_diff_scan.sh --dry-run`: a free preview of the changed files, 1-hop neighbors, and architecture, never a scan result |
 | Large files time out, so the scan is INCOMPLETE | `-- --diff-job-timeout 20m` |
+| Bound wall-clock runtime (cm 0.22.0) | `--duration 20m` (alias `--timeout`, or `CM_DURATION`; partial scans exit `50`, or `1` if `--fail-on` matched, and `cm_diff_scan.sh` treats `50` as INCOMPLETE) |
 | Many files changed | `-- --diff-workers 8` |
 | A CI gate must not pass with partial coverage | `--fail-on-truncation` |
 | Report without blocking | `--fail-on ""` |
 | Workflows or configs live in dot directories (`.github/`) | `--include-hidden`, plus their extensions in `scan.extensions.include` |
 | The analysis needs shell commands, for example for generated code | `--enable-bash` (deep scans only: quick and diff scans always have shell commands) |
-| A deep scan is too slow or costly | `--deep-workers 4`, `--deep-max-turns 3`, or a quick scan instead |
-| Machine-readable results | `--format json` or `--format sarif` with `--output <file>` |
+| A deep scan is too slow or costly | `--deep-workers 4`, `--deep-max-turns 3`, `--duration 20m` (cm 0.22.0), or a quick scan instead |
+| Machine-readable or spreadsheet results | `--format json`, `--format sarif`, or `--format csv` (cm 0.22.0) with `--output <file>` |
 | CI logs or screen readers need plain text (cm 0.17.0) | `--plain`, or `CM_PLAIN=true` |
 
 Through `cm_exec.sh`, which reads the repository's own state:
@@ -132,10 +133,11 @@ Through `cm_exec.sh`, which reads the repository's own state:
 | Config sanity after an edit | `cm_config_check.sh` and `cm_exec.sh init --verify` |
 
 ### Workflow C: Ingesting External Scanner Reports (`cm report import`)
-To verify findings from CodeQL, Semgrep, Snyk, or custom auditors (see [references/finding_format.md](references/finding_format.md) for the Simple JSON schema):
+To verify findings from CodeQL, Semgrep, Snyk, CSV exports, or custom auditors (see [references/finding_format.md](references/finding_format.md) for the Simple JSON schema; since cm 0.22.0 repeated imports are deduplicated):
 ```bash
 bash "<skill-dir>/scripts/cm_exec.sh" report import -f third-party-findings.json
 bash "<skill-dir>/scripts/cm_exec.sh" report import -f findings.sarif
+bash "<skill-dir>/scripts/cm_exec.sh" report import -f findings.csv   # cm 0.22.0+
 ```
 
 ### Workflow D: Surgical Config Tuning (`.codemender/config.yaml`)
@@ -144,7 +146,7 @@ Never leave `.codemender/config.yaml` at generic defaults when scanning speciali
 2. **Non-Standard Extensions**: Add `.vue`, `.svelte`, `.swift` to `scan.extensions.include` (add `.yaml`, `.yml`, `.sh` only when explicitly auditing deployment manifests; `.tf`, `.hcl`, and C++ headers such as `.hh` and `.hxx` are included by default in `v0.16.0`; never globally add `.json`).
 3. **Polyglot / Monorepo**: Populate `project_paths` with active microservice roots (e.g., `["./services/auth", "./services/billing"]`).
 4. **Compiler Search Loop (>60s inside `exebox`)**: When `cm` wastes turns searching for compilers inside `exebox`, set `build.command: "true"` for scanning and rely on outer-shell verification.
-5. **Check Every Edit**: cm (0.16.0 through 0.21.0) doesn't warn about unknown or misspelled keys. After editing the config, run both checks:
+5. **Check Every Edit**: cm (0.16.0 through 0.22.0) doesn't warn about unknown or misspelled keys. After editing the config, run both checks:
    ```bash
    bash "<skill-dir>/scripts/cm_config_check.sh"        # unknown keys, invalid values, risky settings
    bash "<skill-dir>/scripts/cm_exec.sh" init --verify  # YAML syntax, team_id, build command, VCS

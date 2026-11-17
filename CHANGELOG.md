@@ -2,6 +2,16 @@
 
 All notable changes to the `codemender-security` community plugin are documented in this file.
 
+## [1.8.0] - 2026-11-17
+
+Works with CodeMender CLI 0.16.0 through 0.22.0 (0.22.0 recommended).
+
+### CodeMender 0.22.0 Support
+- **Execution budgets and incomplete JSON reports**: CodeMender 0.22.0 adds `--duration` (alias `--timeout`), `CM_DURATION`, `execution.duration`, and `CM_STALL_DETECTION` / `execution.stall_detection`, exiting `50` when a run stops at its limit (`1` on `cm find --diff` when partial findings already match `--fail-on`) and wrapping partial JSON output in `{"incomplete": true, "limit_reason": ..., "unanalyzed_files": [...], "findings": [...]}`. `cm_diff_scan.sh` now treats exit `50` with a partial report as an `INCOMPLETE` scan (summarizing what was found, reporting the remaining unanalyzed file count, and exiting `2` without writing `.meta`), warns when an exit-`1` report also hit its budget, and fixes its `jq` fallback for object-wrapped reports; `cm_git_hook.sh` never reuses an incomplete report as a clean staged scan; and `cm_remediate_loop.sh` unwraps object-wrapped diff reports without failing in Python or `jq`.
+- **Config checker (`cm_config_check.sh`)**: Accepts `execution.duration` (validating Go duration strings and `""`/`"0"`), `execution.stall_detection`, and `output.format: csv`.
+- **Exit codes (`2` and `60`)**: CodeMender 0.22.0 reserves exit `1` for the CI gate and exits `2` for general runtime/CLI failures (including unknown flags, `cm build` failures, and prompt-injection filter stops, observed), plus `60` for capacity and rate limits. `cm_diff_scan.sh` and `check_env.sh` include hints for exit `60`, and the skills and references cover the updated exit codes, CSV export/import (`--format csv` and `cm report import -f *.csv`), repeated-import deduplication, the file-discovery fix, ADC endpoint restrictions, and sandbox bytecode/text hardening.
+- Observed behaviors re-checked on 0.22.0: the `cm init` template added `"csv"` to the `output.format` comment, unknown config keys still aren't flagged by `cm init --verify`, `cm fix --export` still isn't implemented, and the `--architecture` example in `cm verify --help` is still an unknown flag.
+
 ## [1.7.0] - 2026-11-12
 
 Works with CodeMender CLI 0.16.0 through 0.21.0 (0.21.0 recommended).

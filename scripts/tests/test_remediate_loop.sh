@@ -222,4 +222,21 @@ printf 'build:\n  command: "true"\n' > .codemender/config.yaml
 STUB_CM_VERSION=0.21.0 STUB_BUILD_MODE=fail STUB_FIX_MODE=patch run_loop f-001
 ! grep -q '^build ' "${STUB_LOG}" || fail "preflight-noop: a no-op build.command needs no preflight"
 
-echo "✅ cm_remediate_loop.sh tests passed (16 scenarios with stub cm: checkpoint, staging, diff-driven targets, strict gate, cm fix flags, outer gate from config, --no-reset, *.sarif, sandbox build preflight)"
+# 17. cm 0.22.0: cm build failure (exit 2 in cm) still stops the preflight with exit 2, and wrapped {"incomplete": true,
+#     "findings": [...]} diff reports parse cleanly in Python without AttributeError.
+new_repo preflight_022
+preflight_config
+: > "${STUB_LOG}"
+rc=0
+STUB_CM_VERSION=0.22.0 STUB_BUILD_MODE=fail bash "${LOOP}" -b true f-001 > "${WORK}/loop.log" 2>&1 || rc=$?
+[ "${rc}" -eq 2 ] || { cat "${WORK}/loop.log" >&2; fail "preflight-0.22.0: expected exit 2, got ${rc}"; }
+! grep -q '^fix ' "${STUB_LOG}" || fail "preflight-0.22.0: cm fix must not run after a failed preflight"
+assert_user_work_restored "preflight-0.22.0"
+
+new_repo wrapped_022
+: > "${STUB_LOG}"
+STUB_CM_VERSION=0.22.0 STUB_FIND_MODE=dynamic-wrapped STUB_FIX_MODE=by-id run_loop
+assert_user_work_restored "wrapped-0.22.0"
+! grep -q 'UNSAFE' app.py || fail "wrapped-0.22.0: app.py was not fixed when report was an object wrapper"
+
+echo "✅ cm_remediate_loop.sh tests passed (17 scenarios with stub cm: checkpoint, staging, diff-driven targets, strict gate, cm fix flags, outer gate from config, --no-reset, *.sarif, sandbox build preflight, cm 0.22.0)"

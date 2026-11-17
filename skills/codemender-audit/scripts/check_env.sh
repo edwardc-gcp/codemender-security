@@ -153,6 +153,7 @@ PY
     30) ACTIONS+=("Reachability: check network access to the CodeMender endpoint (proxy, DNS, VPC Service Controls).") ;;
     40) ACTIONS+=("Authorization: get the Agent Platform User role (roles/aiplatform.user) on a project with CodeMender access.") ;;
     50) ACTIONS+=("Timeout: the health check timed out; check the network and retry.") ;;
+    60) ACTIONS+=("Capacity: CodeMender reached its active-task or rate limit; wait briefly and retry.") ;;
     *) ACTIONS+=("Run 'cm health --json' for details (exit ${HEALTH_RC}).") ;;
   esac
 elif command -v gcloud >/dev/null 2>&1; then

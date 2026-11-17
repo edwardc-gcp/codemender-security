@@ -264,4 +264,28 @@ STUB_CM_VERSION=0.17.0 scan --dry-run
 printf '%s\n' "${OUT}" | grep -q 'needs cm 0.18.0' || fail "dry-run on 0.17.0: missing explanation: ${OUT}"
 [ -z "$(find_call)" ] || fail "dry-run on 0.17.0: cm should not run"
 
-echo "✅ cm_diff_scan.sh tests passed (21 scenarios with stub cm)"
+# 22. cm 0.22.0 budget stop (exit 50 with {"incomplete": true, ...}): exits 2 without writing .meta, naming the budget.
+new_repo budget
+printf 'print("changed")\n' > main.py
+STUB_CM_VERSION=0.22.0 STUB_FIND_MODE=budget-stop scan -- --duration 5m
+[ "${RC}" -eq 2 ] || fail "budget-stop: expected exit 2, got ${RC}: ${OUT}"
+printf '%s\n' "${OUT}" | grep -q '1 unanalyzed file' || fail "budget-stop: missing unanalyzed count: ${OUT}"
+printf '%s\n' "${OUT}" | grep -q 'execution budget' || fail "budget-stop: missing budget explanation: ${OUT}"
+[ ! -e .codemender/last-diff-scan.meta ] || fail "budget-stop: no meta file should be written"
+
+# 23. cm 0.22.0 budget stop with blocking findings (exit 1 with {"incomplete": true, ...}): exits 1 and warns INCOMPLETE.
+STUB_CM_VERSION=0.22.0 STUB_FIND_MODE=budget-findings scan -- --duration 5m
+[ "${RC}" -eq 1 ] || fail "budget-findings: expected exit 1, got ${RC}: ${OUT}"
+printf '%s\n' "${OUT}" | grep -q 'f-100abc' || fail "budget-findings: missing finding id: ${OUT}"
+printf '%s\n' "${OUT}" | grep -q 'INCOMPLETE.*execution budget' || fail "budget-findings: missing INCOMPLETE warning: ${OUT}"
+
+# 24. cm 0.22.0 exit codes: unknown flag exits 2 in cm and still surfaces cm's error; exit 60 gives the capacity hint.
+rm -f .codemender/last-diff-scan.meta
+STUB_CM_VERSION=0.22.0 STUB_FIND_MODE=clean scan -- --diff-depth 2
+[ "${RC}" -eq 2 ] || fail "0.22 unknown flag: expected exit 2, got ${RC}: ${OUT}"
+printf '%s\n' "${OUT}" | grep -q 'cm said: unknown flag: --diff-depth' || fail "0.22 unknown flag: missing cm error: ${OUT}"
+STUB_CM_VERSION=0.22.0 STUB_FIND_MODE=capacity-error scan
+[ "${RC}" -eq 2 ] || fail "capacity: expected exit 2, got ${RC}: ${OUT}"
+printf '%s\n' "${OUT}" | grep -q 'exit 60.*capacity' || fail "capacity: missing capacity hint: ${OUT}"
+
+echo "✅ cm_diff_scan.sh tests passed (24 scenarios with stub cm)"

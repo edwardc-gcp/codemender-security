@@ -73,6 +73,7 @@ The loop passes everything after `--` to every `cm fix` call (all flags: [refere
 | Constraints the patch must respect | `-c "<guidance>"` (a loop option, before `--`) |
 | A complex patch, or fixes that keep failing validation | `-- --model gemini-4-argon` (or `gemini-4-carbon`, Preview in cm 0.21.0) |
 | Retry without the cached patch from an earlier attempt | `-- --no-cache` |
+| Bound wall-clock time per fix (cm 0.22.0) | `-- --duration 20m` (alias `--timeout`, or `CM_DURATION`) |
 | Cap the run | `--max-fixes 3` (a loop option) |
 | Gate each fix on a stricter or looser severity | `--fail-on CRITICAL,HIGH,MEDIUM` (a loop option) |
 | Skip the sandbox build check before the first fix | `--no-build-preflight` (a loop option; only when the user accepts that `cm fix` may fail validation) |
@@ -82,7 +83,7 @@ bash "<skill-dir>/scripts/cm_remediate_loop.sh" --strict \
   -c "Use the parameterized query helper in app/db.py" -- --model gemini-4-argon --no-cache
 ```
 
-To review the patches CodeMender generated, run `bash "<skill-dir>/scripts/cm_exec.sh" report --patches` (`cm fix --export` isn't implemented in cm 0.16.0 through 0.21.0). Before a run, check `build.command` with `bash "<skill-dir>/scripts/cm_config_check.sh"` and, on cm 0.21.0 and later, run it once in the sandbox with `bash "<skill-dir>/scripts/cm_exec.sh" build --force` (no model tokens; the loop does this itself before its first fix): `cm fix` runs it inside the sandbox from the finding's directory, the host `/tmp` is blocked there, the network is closed unless `sandbox.network.profile: permissive-open`, and cm 0.17.0 also hides credential directories and secret-like environment variables (`*_TOKEN`, `*_KEY`, ...) from it. If the fix agent's shell commands hit a `command_policy.yaml` rule (cm 0.17.0), adjust the `-c` guidance; only the user may relax the policy or approve `--allow-all-commands`.
+To review the patches CodeMender generated, run `bash "<skill-dir>/scripts/cm_exec.sh" report --patches` (`cm fix --export` isn't implemented in cm 0.16.0 through 0.22.0). Before a run, check `build.command` with `bash "<skill-dir>/scripts/cm_config_check.sh"` and, on cm 0.21.0 and later, run it once in the sandbox with `bash "<skill-dir>/scripts/cm_exec.sh" build --force` (no model tokens; the loop does this itself before its first fix): `cm fix` runs it inside the sandbox from the finding's directory, the host `/tmp` is blocked there, the network is closed unless `sandbox.network.profile: permissive-open`, and cm 0.17.0 also hides credential directories and secret-like environment variables (`*_TOKEN`, `*_KEY`, ...) from it. If the fix agent's shell commands hit a `command_policy.yaml` rule (cm 0.17.0), adjust the `-c` guidance; only the user may relax the policy or approve `--allow-all-commands`.
 
 ---
 

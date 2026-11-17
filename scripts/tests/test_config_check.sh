@@ -119,15 +119,31 @@ RC=$?
 set -e
 [ "${RC}" -eq 2 ] || fail "missing: expected exit 2, got ${RC}"
 
-# 6. cm 0.17.0 keys: output.plain is documented, and turning off interactive mode gets a note.
+# 6. cm 0.17.0 and 0.22.0 keys: output.plain, output.format: csv, execution.duration, and execution.stall_detection.
 check <<'EOF'
 output:
+  format: csv
   plain: true
 execution:
   interactive_mode: false
+  duration: "20m"
+  stall_detection: true
 EOF
-[ "${RC}" -eq 0 ] || fail "0.17 keys: expected exit 0, got ${RC}: ${OUT}"
-expect_out "execution.interactive_mode: turns off both command and file-write prompts" "0.17 keys"
-! printf '%s\n' "${OUT}" | grep -q "output.plain" || fail "0.17 keys: output.plain should be accepted silently: ${OUT}"
+[ "${RC}" -eq 0 ] || fail "0.17/0.22 keys: expected exit 0, got ${RC}: ${OUT}"
+expect_out "execution.interactive_mode: turns off both command and file-write prompts" "0.17/0.22 keys"
+! printf '%s\n' "${OUT}" | grep -q "output.plain" || fail "0.17/0.22 keys: output.plain should be accepted silently: ${OUT}"
 
-echo "✅ cm_config_check.sh tests passed (6 scenarios: template, undocumented keys, inline maps, custom VCS, missing file, 0.17 keys)"
+# 7. Invalid execution.duration is flagged, while "" and "0" (unlimited) pass.
+check <<'EOF'
+execution:
+  duration: "twenty-minutes"
+EOF
+[ "${RC}" -eq 1 ] || fail "bad duration: expected exit 1, got ${RC}: ${OUT}"
+expect_out "execution.duration (line 2): expected a Go duration" "bad duration"
+check <<'EOF'
+execution:
+  duration: "0"
+EOF
+[ "${RC}" -eq 0 ] || fail "zero duration: expected exit 0, got ${RC}: ${OUT}"
+
+echo "✅ cm_config_check.sh tests passed (7 scenarios: template, undocumented keys, inline maps, custom VCS, missing file, 0.17/0.22 keys, duration validation)"

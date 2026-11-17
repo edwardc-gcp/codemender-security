@@ -60,18 +60,21 @@ case "${1:-}" in
     echo "cm version ${STUB_CM_VERSION:-0.16.0} (stub)"
     ;;
   build)
-    # Output and exit codes observed with cm 0.21.0, which runs build.command inside the sandbox (no network there).
+    # Output and exit codes observed with cm 0.21.0 and 0.22.0, which run build.command inside the sandbox (no network
+    # there); cm 0.22.0 exits 2 for build failures (1 in 0.21.0).
     echo "🔧 Running: stub build command"
     if [ "${STUB_BUILD_MODE:-pass}" = fail ]; then
       echo "curl: (6) Could not resolve host: registry.npmjs.org"
       echo "❌ Build failed."
       echo "Error: build command failed: exit status 6" >&2
+      if stub_version_ge 0.22.0; then exit 2; fi
       exit 1
     fi
     echo "✅ Build succeeded."
     ;;
   find)
-    # Diff-mode emulation: STUB_FIND_MODE=clean|findings|dynamic|error|config-error|incomplete|object-report|no-report;
+    # Diff-mode emulation: STUB_FIND_MODE=clean|findings|dynamic|error|config-error|capacity-error|incomplete|
+    #                      budget-stop|budget-findings|object-report|no-report;
     # STUB_DIFF_SNAPSHOT records what `git diff HEAD` sees.
     # dynamic reports one HIGH finding (id f-<name>) for each of app.py / db.py that still contains UNSAFE.
     out=""
@@ -84,9 +87,10 @@ case "${1:-}" in
       case "${arg}" in
         --fail-on=*) fail_on="${arg#--fail-on=}" ;;
         --diff-depth|--diff-depth=*)
-          # cm 0.18.0 removed --diff-depth (observed: "Error: unknown flag: --diff-depth", exit 1, before any work).
+          # cm 0.18.0 removed --diff-depth (exit 1 up to 0.21.0; exit 2 in 0.22.0, observed).
           if stub_version_ge 0.18.0; then
             echo "Error: unknown flag: --diff-depth" >&2
+            if stub_version_ge 0.22.0; then exit 2; fi
             exit 1
           fi
           ;;
@@ -122,12 +126,31 @@ case "${1:-}" in
         ;;
       error)
         echo "Error: retrieving VCS diff: git diff failed: exit status 128" >&2
+        if stub_version_ge 0.22.0; then exit 2; fi
         exit 1
         ;;
       config-error)
         # cm 0.17.0 exits with the failing setup layer's code, here 20 (config), without a report.
         echo "Error: loading config: parsing config: yaml: unmarshal errors:" >&2
         exit 20
+        ;;
+      capacity-error)
+        echo "Error: starting session: Too many active sessions" >&2
+        exit 60
+        ;;
+      budget-stop)
+        # cm 0.22.0 stops at --duration or stall detection, writes an incomplete wrapper object, and exits 50.
+        if [ -n "${out}" ]; then
+          printf '{"incomplete": true, "limit_reason": "duration", "unanalyzed_files": ["db.py"], "findings": []}\n' > "${out}"
+        fi
+        exit 50
+        ;;
+      budget-findings)
+        # cm 0.22.0 evaluates --fail-on before returning 50: blocking partial findings exit 1 with incomplete=true.
+        if [ -n "${out}" ]; then
+          printf '{"incomplete": true, "limit_reason": "duration", "unanalyzed_files": ["db.py"], "findings": [{"finding_id": "f-100abcd", "severity": "HIGH", "status": "OPEN", "title": "SQL injection in app.py", "file_path": "%s/app.py", "start_line": 1, "end_line": 1}]}\n' "$(pwd)" > "${out}"
+        fi
+        exit 1
         ;;
       incomplete)
         # cm 0.16 marks multi-file scans INCOMPLETE when a file job fails, yet still exits 0 when nothing blocks.
@@ -144,7 +167,7 @@ case "${1:-}" in
       no-report)
         exit 0
         ;;
-      dynamic)
+      dynamic|dynamic-wrapped)
         findings=""
         for f in app.py db.py; do
           if [ -f "${f}" ] && grep -q 'UNSAFE' "${f}"; then
@@ -153,7 +176,13 @@ case "${1:-}" in
             findings="${findings:+${findings}, }${entry}"
           fi
         done
-        if [ -n "${out}" ]; then printf '[%s]\n' "${findings}" > "${out}"; fi
+        if [ -n "${out}" ]; then
+          if [ "${STUB_FIND_MODE}" = "dynamic-wrapped" ]; then
+            printf '{"incomplete": false, "findings": [%s]}\n' "${findings}" > "${out}"
+          else
+            printf '[%s]\n' "${findings}" > "${out}"
+          fi
+        fi
         if [ -n "${findings}" ] && [ -n "${fail_on}" ]; then exit 1; fi
         exit 0
         ;;

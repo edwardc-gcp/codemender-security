@@ -34,7 +34,7 @@ Before reporting a vulnerability to the user:
 
 ## 2. Ground-Truth Finding JSON (`cm` v0.16.0)
 
-`cm report -f json` outputs a bare JSON array of finding objects (or `null` when empty). A diff scan with `--format json --output <file>` writes the same objects (`[]` when clean). Below is a payload captured from `cm` v0.16.0 (`analysis` shortened):
+`cm report -f json` outputs a bare JSON array of finding objects (or `null` when empty). A diff scan with `--format json --output <file>` writes the same objects (`[]` when clean; on cm 0.22.0, a scan stopped at its `--duration` or stall-detection limit wraps them in `{"incomplete": true, "limit_reason": "duration"|"stalled", "unanalyzed_files": [...], "findings": [...]}`). Below is a payload captured from `cm` v0.16.0 (`analysis` shortened):
 
 ```json
 [
@@ -57,7 +57,7 @@ Before reporting a vulnerability to the user:
 ]
 ```
 
-* **`status` values**: `"OPEN"`, `"VERIFIED"`, `"FIXED"`, `"DISMISSED"`, `"REOPENED"`. The `cm report --status` filter accepts only `OPEN`, `FIXED`, `DISMISSED`, and `REOPENED`, so select `VERIFIED` findings from this JSON.
+* **`status` values**: `"OPEN"`, `"VERIFIED"`, `"EXPLOIT_FAILED"`, `"FIXED"`, `"DISMISSED"`, `"REOPENED"`. Since cm 0.20.0, `cm report --status` accepts all six (and `OPEN` matches every finding that isn't `FIXED` or `DISMISSED`); up to 0.18.0 it rejected `VERIFIED`, so select verified findings from this JSON there.
 * **`file_path`**: Absolute path. Convert it to a repository-relative path before showing it or comparing it with `git diff` output.
 * **`finding_id`** and **`fingerprint`**: Stable identifiers. In cm 0.16.0 tests, a re-scan that reported the same issue at the same location kept both values even when the title was reworded. `finding_id` (or an unambiguous prefix) is the argument for `cm verify` and `cm fix`.
 * **`vuln_id`** / **`vuln_type`**: The CWE identifier (e.g., `"CWE-89"`); older releases put the full CWE name in `vuln_type`.
@@ -68,7 +68,7 @@ Before reporting a vulnerability to the user:
 
 ## 2b. Official `cm report import` Simple JSON Schema
 
-When importing findings from external scanners via `cm report import -f findings.json`, use a JSON array of findings, as in the public import docs. A SARIF 2.1.0 report also works; `cm report import --help` lists the formats that your CLI release supports. Pass `-p <project-dir>` when relative `file_path` values aren't relative to the current directory:
+When importing findings from external scanners via `cm report import -f findings.json`, use a JSON array of findings, as in the public import docs. A SARIF 2.1.0 report or a CSV file (cm 0.22.0: header row with `file_path` plus at least one other finding field, such as a `cm report --format csv` export) also works, and since cm 0.22.0 importing the same report more than once no longer creates duplicate findings. `cm report import --help` lists the formats that your CLI release supports. Pass `-p <project-dir>` when relative `file_path` values aren't relative to the current directory:
 
 ```json
 [

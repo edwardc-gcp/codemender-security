@@ -187,7 +187,14 @@ reuse_staged_result() {
   report_is_findings "${root}/.codemender/last-diff-scan.json" || return 1
   REUSED_RC="$(sed -n 's/^exit_code=//p' "${meta}" | head -n 1)"
   case "${REUSED_RC}" in
-    0|1) return 0 ;;
+    0)
+      # An incomplete budget-stopped report (cm 0.22.0) must never let a commit pass as clean.
+      if grep -q '"incomplete"[[:space:]]*:[[:space:]]*true' "${root}/.codemender/last-diff-scan.json" 2>/dev/null; then
+        return 1
+      fi
+      return 0
+      ;;
+    1) return 0 ;;
   esac
   return 1
 }

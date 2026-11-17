@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Checks .codemender/config.yaml against the documented keys, and for invalid or risky values.
 #
-# cm (0.16.0 through 0.21.0) doesn't warn about unknown or misspelled keys (`cm init --verify` still reports "Config loaded
+# cm (0.16.0 through 0.22.0) doesn't warn about unknown or misspelled keys (`cm init --verify` still reports "Config loaded
 # successfully"), and older docs used a few names that differ from the `cm init` template. Run this script after editing
 # the config, together with `cm_exec.sh init --verify` (which catches YAML syntax errors and an invalid team_id). The
-# schema comes only from the `cm init` template (0.17.0 through 0.21.0), the public CodeMender docs, and the release notes.
+# schema comes only from the `cm init` template (0.17.0 through 0.22.0), the public CodeMender docs, and the release notes.
 #
 # Usage: cm_config_check.sh [CONFIG_PATH]   (default: <repository root>/.codemender/config.yaml)
 # Exit codes: 0 = no problems (warnings and notes may be printed), 1 = problems found, 2 = file missing or unreadable.
@@ -31,7 +31,7 @@ import difflib, re, sys
 
 path = sys.argv[1]
 
-# Documented keys: the `cm init` template (0.17.0 through 0.21.0), the public config docs, and the release notes
+# Documented keys: the `cm init` template (0.17.0 through 0.22.0), the public config docs, and the release notes
 # (scan.include_hidden).
 KNOWN = {
     "server": "any",  # template: `server: {}`; its comment says the built-in endpoint can be overridden here
@@ -49,7 +49,7 @@ KNOWN = {
     "sandbox.network": "map", "sandbox.network.profile": "str",
     "security": "map", "security.protected_files": "list",
     "model": "str",  # listed in the public config docs
-    "execution": "map", "execution.interactive_mode": "bool",
+    "execution": "map", "execution.interactive_mode": "bool", "execution.duration": "str", "execution.stall_detection": "bool",
 }
 # Names that older CodeMender docs used instead of the `cm init` template's keys.
 DOC_NAMES = {
@@ -220,8 +220,13 @@ for key in ("scan.extensions.include", "scan.extensions.exclude"):
             problems.append((f"{key} (line {lines_of[key]})", f"entries should start with a dot: {', '.join(bad)}"))
 
 fmt = val("output.format")
-if fmt is not None and fmt not in ("table", "json", "sarif"):
-    problems.append((f"output.format (line {lines_of['output.format']})", "expected table, json, or sarif"))
+if fmt is not None and fmt not in ("table", "json", "sarif", "csv"):
+    problems.append((f"output.format (line {lines_of['output.format']})", "expected table, json, sarif, or csv"))
+
+dur = val("execution.duration")
+if dur is not None and dur not in ("", "0") and not re.fullmatch(r"(?:\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h))+", dur):
+    problems.append((f"execution.duration (line {lines_of['execution.duration']})",
+                     f"expected a Go duration such as 15m or 1h (or \"\" / \"0\" for unlimited), got {dur!r}"))
 
 vcs_type = val("vcs.type")
 if vcs_type is not None and vcs_type not in ("", "git", "mercurial", "custom", "none"):

@@ -93,7 +93,7 @@ done
 for arg in ${FIX_ARGS[@]+"${FIX_ARGS[@]}"}; do
   case "${arg}" in
     --export|--export=*)
-      echo "❌ --export isn't a fix-run flag (and cm 0.16.0 through 0.21.0 don't implement it); review generated patches with: cm_exec.sh report --patches" >&2
+      echo "❌ --export isn't a fix-run flag (and cm 0.16.0 through 0.22.0 don't implement it); review generated patches with: cm_exec.sh report --patches" >&2
       exit 1
       ;;
   esac
@@ -344,6 +344,7 @@ scan_change() {
 }
 
 # Next non-legacy finding in the latest diff report that has not been attempted yet (most severe first).
+# cm 0.22.0 wraps partial budget-stopped reports in {"incomplete": true, "findings": [...]}.
 next_diff_target() {
   [ -s "${SCAN_REPORT}" ] || return 0
   if have_python; then
@@ -352,13 +353,16 @@ import json, sys
 
 report, attempted = sys.argv[1], set(sys.argv[2:])
 try:
-    findings = json.load(open(report))
+    data = json.load(open(report))
 except Exception:
+    sys.exit(0)
+findings = data.get("findings", []) if isinstance(data, dict) else data
+if not isinstance(findings, list):
     sys.exit(0)
 rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 candidates = [
     f for f in findings
-    if f.get("finding_id") and f["finding_id"] not in attempted
+    if isinstance(f, dict) and f.get("finding_id") and f["finding_id"] not in attempted
     and not str(f.get("title", "")).startswith("[LEGACY / UNTOUCHED]")
 ]
 candidates.sort(key=lambda f: rank.get(str(f.get("severity", "")).upper(), 9))
@@ -373,7 +377,7 @@ PY
       esac
       echo "${fid}"
       return 0
-    done < <(jq -r '.[] | select((.title // "") | startswith("[LEGACY / UNTOUCHED]") | not) | .finding_id // empty' "${SCAN_REPORT}" 2>/dev/null)
+    done < <(jq -r '(if type == "object" then .findings else . end)[] | select((.title // "") | startswith("[LEGACY / UNTOUCHED]") | not) | .finding_id // empty' "${SCAN_REPORT}" 2>/dev/null)
   else
     echo "⚠️  Diff-driven remediation needs python3 or jq to read ${SCAN_REPORT}." >&2
   fi
@@ -388,7 +392,9 @@ import json, sys
 
 def load(path):
     try:
-        return [f for f in json.load(open(path)) if not str(f.get("title", "")).startswith("[LEGACY / UNTOUCHED]")]
+        data = json.load(open(path))
+        items = data.get("findings", []) if isinstance(data, dict) else data
+        return [f for f in items if isinstance(f, dict) and not str(f.get("title", "")).startswith("[LEGACY / UNTOUCHED]")]
     except Exception:
         return []
 
