@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Checks .codemender/config.yaml against the documented keys, and for invalid or risky values.
 #
-# cm (0.16.0 through 0.22.0) doesn't warn about unknown or misspelled keys (`cm init --verify` still reports "Config loaded
+# cm (0.16.0 through 0.27.0) doesn't warn about unknown or misspelled keys (`cm init --verify` still reports "Config loaded
 # successfully"), and older docs used a few names that differ from the `cm init` template. Run this script after editing
 # the config, together with `cm_exec.sh init --verify` (which catches YAML syntax errors and an invalid team_id). The
-# schema comes only from the `cm init` template (0.17.0 through 0.22.0), the public CodeMender docs, and the release notes.
+# schema comes only from the `cm init` template (0.17.0 through 0.27.0), the public CodeMender docs, and the release notes.
 #
 # Usage: cm_config_check.sh [CONFIG_PATH]   (default: <repository root>/.codemender/config.yaml)
 # Exit codes: 0 = no problems (warnings and notes may be printed), 1 = problems found, 2 = file missing or unreadable.
@@ -31,10 +31,12 @@ import difflib, re, sys
 
 path = sys.argv[1]
 
-# Documented keys: the `cm init` template (0.17.0 through 0.22.0), the public config docs, and the release notes
-# (scan.include_hidden).
+# Documented keys: the `cm init` / `cm init --project` templates (0.17.0 through 0.27.0), the public config docs,
+# and the release notes (scan.include_hidden).
 KNOWN = {
     "server": "any",  # template: `server: {}`; its comment says the built-in endpoint can be overridden here
+    "location": "str",
+    "kms_key": "str",
     "team_id": "str",
     "scan": "map", "scan.extensions": "map", "scan.extensions.include": "list", "scan.extensions.exclude": "list",
     "scan.exclude_dirs": "list", "scan.include_hidden": "bool", "scan.max_file_size_kb": "int", "scan.incremental": "bool",
@@ -45,9 +47,10 @@ KNOWN = {
     "vcs": "map", "vcs.type": "str", "vcs.commands": "map", "vcs.commands.reset": "str", "vcs.commands.diff": "str",
     "vcs.commands.status": "str", "vcs.commands.stage": "str",
     "build": "map", "build.command": "str",
-    "sandbox": "map", "sandbox.enabled": "bool", "sandbox.mounts": "map", "sandbox.mounts.target_dir": "str",
+    "sandbox": "map", "sandbox.enabled": "bool", "sandbox.read_only_workspace": "bool",
+    "sandbox.mounts": "map", "sandbox.mounts.target_dir": "str",
     "sandbox.network": "map", "sandbox.network.profile": "str",
-    "security": "map", "security.protected_files": "list",
+    "security": "map", "security.protected_files": "list", "security.trust_repo_instructions": "bool",
     "model": "str",  # listed in the public config docs
     "execution": "map", "execution.interactive_mode": "bool", "execution.duration": "str", "execution.stall_detection": "bool",
 }
@@ -247,6 +250,8 @@ elif profile == "permissive-open":
 
 if (val("sandbox.enabled") or "").lower() in ("false", "no", "off"):
     warnings.append(("sandbox.enabled", "the sandbox is disabled, so agent tools run unisolated on the host; this needs explicit user consent"))
+if (val("security.trust_repo_instructions") or "").lower() in ("true", "yes", "on"):
+    warnings.append(("security.trust_repo_instructions", "loads repo-root AGENTS.md into cm fix context; enable only for trusted first-party repositories"))
 for key in ("tools.confirm_commands", "tools.confirm_writes"):
     if (val(key) or "").lower() in ("false", "no", "off"):
         notes.append((key, "confirmations are off for every run; the plugin prefers keeping them on and passing -y per command"))

@@ -66,13 +66,15 @@ Before reporting a vulnerability to the user:
 
 ---
 
-## 2b. Official `cm report import` Simple JSON Schema
+## 2b. Official `cm report import` Simple JSON Schema (cm 0.25.0+)
 
-When importing findings from external scanners via `cm report import -f findings.json`, use a JSON array of findings, as in the public import docs. A SARIF 2.1.0 report or a CSV file (cm 0.22.0: header row with `file_path` plus at least one other finding field, such as a `cm report --format csv` export) also works, and since cm 0.22.0 importing the same report more than once no longer creates duplicate findings. `cm report import --help` lists the formats that your CLI release supports. Pass `-p <project-dir>` when relative `file_path` values aren't relative to the current directory:
+When importing findings from external scanners via `cm report import -f findings.json`, use a JSON array of findings, as in the public import docs. A SARIF 2.1.0 report or a CSV file (cm 0.22.0: header row with `file_path` plus at least one other finding field, such as a `cm report --format csv` export) also works, and since cm 0.22.0 importing the same report more than once no longer creates duplicate findings. Since cm 0.25.0, CodeMender preserves external scanner triage and remediation metadata and forwards it to `cm fix`, and `cm report import --format json` prints a structured `input_index`/`source_id` → `finding_id` mapping on stdout (warnings go to stderr). Pass `-p <project-dir>` when relative `file_path` values aren't relative to the current directory:
 
 ```json
 [
   {
+    "source_id": "wiz-issue-001",
+    "scanner": "Wiz Green Agent",
     "file_path": "src/auth/login.py",
     "start_line": 42,
     "end_line": 47,
@@ -80,16 +82,22 @@ When importing findings from external scanners via `cm report import -f findings
     "title": "SQL Injection in login query",
     "message": "User input from request.args is concatenated directly into SQL execution.",
     "severity": "HIGH",
-    "vuln_type": "CWE-89"
+    "scanner_severity": "HIGH",
+    "vuln_type": "CWE-89",
+    "labels": ["SAST", "REACHABLE"],
+    "triage_status": "OPEN",
+    "remediation": ["Replace string concatenation with parameterized query bindings."],
+    "suppression_guidance": ""
   }
 ]
 ```
 
-* **`file_path`** (required): the affected file.
+* **`file_path`** (required): the affected file inside the project directory.
 * **`start_line` / `end_line`**: the first and last lines of the vulnerable code; a finding can span several lines. For a single line, `line` works instead.
 * **`snippet`**: the vulnerable code. With neither a line range nor a snippet, the finding covers the whole file, and `cm fix` searches the file for the vulnerable code.
-* **`title`, `message`, `analysis`, `vuln_type`**: the description; each finding needs at least one of them.
-* **`severity`**: `CRITICAL`, `HIGH`, `MEDIUM`, or `LOW` (default `MEDIUM`).
+* **`title`, `message`, `analysis`, `vuln_type`, `vuln_id`**: the description; each finding needs at least one of them.
+* **`severity`**: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, or `INFO` (0.25.0; default `MEDIUM`).
+* **`source_id`** (aliases `external_id`, `id`, `rule_id`, `ruleId`) and external triage metadata (`scanner`, `scanner_severity`, `labels`, `triage_status`, `remediation`, `suppression_guidance`, 0.25.0): preserved in finding analysis, forwarded to `cm fix`, and echoed in `cm report import --format json`.
 
 ---
 

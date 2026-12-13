@@ -151,7 +151,7 @@ PY
     10) ACTIONS+=("Credentials: run 'gcloud auth application-default login' and set GOOGLE_CLOUD_PROJECT (or 'gcloud config set project <id>').") ;;
     20) ACTIONS+=("Config: fix .codemender/config.yaml (team_id, backend, kms_key).") ;;
     30) ACTIONS+=("Reachability: check network access to the CodeMender endpoint (proxy, DNS, VPC Service Controls).") ;;
-    40) ACTIONS+=("Authorization: get the Agent Platform User role (roles/aiplatform.user) on a project with CodeMender access.") ;;
+    40) ACTIONS+=("Authorization: get the Agent Platform User role (roles/aiplatform.user) and Service Usage Consumer role (roles/serviceusage.serviceUsageConsumer) on a project with CodeMender access.") ;;
     50) ACTIONS+=("Timeout: the health check timed out; check the network and retry.") ;;
     60) ACTIONS+=("Capacity: CodeMender reached its active-task or rate limit; wait briefly and retry.") ;;
     *) ACTIONS+=("Run 'cm health --json' for details (exit ${HEALTH_RC}).") ;;

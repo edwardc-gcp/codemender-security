@@ -2,6 +2,19 @@
 
 All notable changes to the `codemender-security` community plugin are documented in this file.
 
+## [1.9.0] - 2026-12-10
+
+Works with CodeMender CLI 0.16.0 through 0.27.0 (0.27.0 recommended).
+
+### CodeMender 0.23.0 through 0.27.0 Support
+- **Config checker (`cm_config_check.sh`)**: Accepts `location`, `kms_key`, `sandbox.read_only_workspace` (0.23.0), and `security.trust_repo_instructions` (0.25.0), warning when `security.trust_repo_instructions: true` is configured so `AGENTS.md` is loaded only for trusted first-party repositories.
+- **Health & prerequisites (`check_env.sh`, `README.md`)**: Updated authorization guidance to include `roles/serviceusage.serviceUsageConsumer` alongside `roles/aiplatform.user` (0.25.0 setup docs), updated branding to **Gemini platform** (0.27.0 docs), and documented `cm health --strict`'s 0.27.0 backend behavior (`iapi` Layer 4 IAM checks vs. `taskapi` agent probe).
+- **CLI, config, and finding references (`cli_reference.md`, `config_schema.md`, `finding_format.md`, and skills)**:
+  - **0.23.0**: `cm init --project` repository-scoped `.codemender/config.yaml` with directional security merge rules, `--no-project-config` (`CM_IGNORE_PROJECT_CONFIG`), `--force-model`, `cm find --diff` non-zero exit fix for failed scan jobs, and `gemini-4-hydrogen` (Preview).
+  - **0.25.0**: `gemini-4-neon` (Preview), `cm fix --trust-repo-instructions` (`CM_TRUST_REPO_INSTRUCTIONS`), `cm report import --format json` and preserved external scanner triage/remediation metadata (`source_id`, `scanner`, `labels`, `triage_status`, `remediation`, `suppression_guidance`, `INFO` severity), `--diff-max-neighbors 0`, `cm find --deep` real-time batch progress indicators, `cm update` semantic version monotonicity (`--allow-downgrade`), broadened `cm support-bundle` redaction (`~` home-path replacement), tightened project-config `[block]` rules (`vcs.type`, `security.trust_repo_instructions`), and read-only sandbox mounts for VCS metadata, runtime dependency environments, and auto-executing build configurations.
+  - **0.26.0 & 0.27.0**: Backend-selection fix preventing spurious `"not activated"` errors when server config lookup fails (0.26.0), hardened execution sandbox protections during workspace analysis (0.27.0, upgrade recommended), and `cm health --strict` scoping to `iapi` (0.27.0).
+- Observed behaviors re-checked on 0.27.0: unknown keys in the user `config.yaml` still aren't flagged by `cm init --verify`, `cm fix --export` still isn't implemented, and the `--architecture` example in `cm verify --help` is still an unknown flag.
+
 ## [1.8.0] - 2026-11-17
 
 Works with CodeMender CLI 0.16.0 through 0.22.0 (0.22.0 recommended).

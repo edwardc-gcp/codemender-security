@@ -93,7 +93,7 @@ done
 for arg in ${FIX_ARGS[@]+"${FIX_ARGS[@]}"}; do
   case "${arg}" in
     --export|--export=*)
-      echo "❌ --export isn't a fix-run flag (and cm 0.16.0 through 0.22.0 don't implement it); review generated patches with: cm_exec.sh report --patches" >&2
+      echo "❌ --export isn't a fix-run flag (and cm 0.16.0 through 0.27.0 don't implement it); review generated patches with: cm_exec.sh report --patches" >&2
       exit 1
       ;;
   esac

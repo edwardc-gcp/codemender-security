@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > **CodeMender Public Preview Access**: Access to the Google Cloud CodeMender (`cm`) API and artifacts is currently in **Public Preview** (contact your Google Cloud representative for project allowlisting). Ensure your Google Cloud account is authenticated and associated with an authorized project where the Agent Platform API (`aiplatform.googleapis.com`) is enabled before running scans.
 
-The `codemender-security` plugin equips AI coding agents with autonomous security auditing, exploit verification, and context-aware patch remediation powered by **Google Cloud CodeMender (`cm`) 0.16.0 or later** (0.22.0 recommended; at least 0.20.0, which no longer reports zero findings for directories it can't read) on the Gemini Enterprise Agent Platform.
+The `codemender-security` plugin equips AI coding agents with autonomous security auditing, exploit verification, and context-aware patch remediation powered by **Google Cloud CodeMender (`cm`) 0.16.0 or later** (0.27.0 recommended for hardened execution sandbox protections; at least 0.20.0, which no longer reports zero findings for directories it can't read) on Google Cloud's Gemini platform.
 
 Built on the open [Agent Plugins specification](https://agent-plugins.org/), this plugin bundles curated Agent Skills, safety guardrails, and operational runbooks for **Google Antigravity**, **Anthropic Claude Code**, and **OpenAI Codex**.
 
@@ -53,10 +53,10 @@ Then open `/plugins`, install **CodeMender Security**, and start a new session. 
 
 Before using the plugin, ensure your environment meets the following requirements:
 
-1. **Google Cloud Project, APIs & IAM Role**:
-   Enable the required Google Cloud APIs and ensure your account has the **Agent Platform User** (`roles/aiplatform.user`) IAM role on an allowlisted Public Preview project:
+1. **Google Cloud Project, APIs & IAM Roles**:
+   Enable the required Google Cloud APIs and ensure your account has the **Agent Platform User** (`roles/aiplatform.user`) and **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`, already included in Owner/Editor) IAM roles on an allowlisted Public Preview project:
    ```bash
-   gcloud services enable aiplatform.googleapis.com cloudresourcemanager.googleapis.com
+   gcloud services enable aiplatform.googleapis.com cloudresourcemanager.googleapis.com serviceusage.googleapis.com
    ```
    *(Note: On your very first run in a newly provisioned project, the backend may return `Resource setup has just started. Please try again shortly.` Wait 1–2 minutes and retry.)*
 
@@ -65,7 +65,7 @@ Before using the plugin, ensure your environment meets the following requirement
    ```bash
    gcloud auth application-default login
    ```
-   *Ensure your active Google Cloud project has access to CodeMender on Gemini Enterprise Agent Platform.*
+   *Ensure your active Google Cloud project has access to CodeMender on Gemini platform.*
 
 3. **CodeMender CLI (`cm`) Installation & Updates**:
    Ask your agent to *"check my CodeMender environment"*: the `codemender-audit` skill runs `check_env.sh` and asks for your consent before running the bundled cross-platform installer. To run the installer yourself (requires `curl` and `unzip`; it checks the latest official release manifest, downloads the binary, verifies its uncompressed SHA-256 checksum, and runs `cm health` to confirm your credentials and access):

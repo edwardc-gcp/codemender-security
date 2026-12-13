@@ -146,4 +146,16 @@ execution:
 EOF
 [ "${RC}" -eq 0 ] || fail "zero duration: expected exit 0, got ${RC}: ${OUT}"
 
-echo "✅ cm_config_check.sh tests passed (7 scenarios: template, undocumented keys, inline maps, custom VCS, missing file, 0.17/0.22 keys, duration validation)"
+# 8. cm 0.23.0-0.27.0 keys: location, kms_key, sandbox.read_only_workspace, and security.trust_repo_instructions (warned).
+check <<'EOF'
+location: "global"
+kms_key: ""
+sandbox:
+  read_only_workspace: true
+security:
+  trust_repo_instructions: true
+EOF
+[ "${RC}" -eq 0 ] || fail "0.23/0.27 keys: expected exit 0, got ${RC}: ${OUT}"
+expect_out "security.trust_repo_instructions: loads repo-root AGENTS.md into cm fix context" "0.23/0.27 keys"
+
+echo "✅ cm_config_check.sh tests passed (8 scenarios: template, undocumented keys, inline maps, custom VCS, missing file, 0.17/0.22 keys, duration validation, 0.23-0.27 keys)"
