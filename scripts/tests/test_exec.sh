@@ -37,7 +37,14 @@ grep -qx 'init --verify' "${STUB_LOG}" || fail "init --verify: should run when t
 # 3. Runtime paths are protected, and find/verify/fix get the non-interactive display flags.
 grep -qxF '.codemender/' .git/info/exclude || fail "exclude: .codemender/ should be registered"
 : > "${STUB_LOG}"
+export STUB_ENV_LOG="${WORK}/env.log"
+: > "${STUB_ENV_LOG}"
 bash "${EXEC}" verify f-1 --no-reset -y > /dev/null
 grep -qx 'verify f-1 --no-reset -y --bypass-warning --compact' "${STUB_LOG}" || fail "verify: expected --bypass-warning --compact: $(cat "${STUB_LOG}")"
 
-echo "✅ cm_exec.sh tests passed (3 scenarios with stub cm: init guard, init --verify, injected flags)"
+# 4. cm 0.27.0+ rejects scans when project root equals $HOME; CM_HOME isolates state while HOME stays outside repo.
+REPO_DIR="$(pwd)"
+grep -qx "HOME=${HOME} CM_HOME=${REPO_DIR}/.codemender" "${STUB_ENV_LOG}" || fail "env: expected HOME=${HOME} CM_HOME=${REPO_DIR}/.codemender, got: $(cat "${STUB_ENV_LOG}")"
+[ "${HOME}" != "${REPO_DIR}" ] || fail "env: HOME must not equal project root"
+
+echo "✅ cm_exec.sh tests passed (4 scenarios with stub cm: init guard, init --verify, injected flags, HOME/CM_HOME isolation)"

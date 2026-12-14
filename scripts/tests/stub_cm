@@ -5,8 +5,12 @@
 #   STUB_CM_VERSION=<x.y.z>                       version that `cm --version` reports (default: 0.16.0); from 0.18.0,
 #                                                 `cm find` rejects --diff-depth and accepts --dry-run, like the real CLI
 #   STUB_LOG=<file>                              append every invocation's arguments to this file
+#   STUB_ENV_LOG=<file>                          append HOME and CM_HOME seen by `cm` to this file
 if [ -n "${STUB_LOG:-}" ]; then
   printf '%s\n' "$*" >> "${STUB_LOG}"
+fi
+if [ -n "${STUB_ENV_LOG:-}" ]; then
+  printf 'HOME=%s CM_HOME=%s\n' "${HOME:-}" "${CM_HOME:-}" >> "${STUB_ENV_LOG}"
 fi
 
 # stub_version_ge X: true when STUB_CM_VERSION is at least X.

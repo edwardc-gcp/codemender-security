@@ -78,10 +78,12 @@ if [ "${1:-}" = "find" ] || [ "${1:-}" = "verify" ] || [ "${1:-}" = "fix" ]; the
   fi
 fi
 
-# 4. Construct execution environment with isolated HOME, native CM_HOME, and forwarded credentials
+# 4. Construct execution environment with native CM_HOME and forwarded credentials.
+# Keep HOME=${REAL_HOME} instead of HOME=${PROJECT_ROOT}: cm 0.27.0+ rejects scans whose
+# project root equals $HOME, while CM_HOME isolates all CodeMender state inside the repo.
 mkdir -p "${PROJECT_ROOT}/.codemender"
 CM_ENV=(
-  "HOME=${PROJECT_ROOT}"
+  "HOME=${REAL_HOME}"
   "CM_HOME=${PROJECT_ROOT}/.codemender"
   "CM_REAL_HOME=${REAL_HOME}"
   "GIT_CONFIG_GLOBAL=${REAL_HOME}/.gitconfig"

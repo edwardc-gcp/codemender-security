@@ -2,6 +2,13 @@
 
 All notable changes to the `codemender-security` community plugin are documented in this file.
 
+## [1.9.1] - 2026-12-14
+
+Works with CodeMender CLI 0.16.0 through 0.27.0 (0.27.0 recommended).
+
+### Fixes
+- **CodeMender 0.27.0 workspace root protection (`cm_exec.sh`)**: Kept `HOME=${REAL_HOME}` instead of overriding `HOME=${PROJECT_ROOT}` while continuing to isolate CodeMender state via `CM_HOME=${PROJECT_ROOT}/.codemender`. CodeMender 0.27.0's hardened workspace sandbox rejects scans whose project root equals `$HOME` (`refusing to use unsafe project root ...: home or temporary root directory cannot be used directly`), which previously blocked `cm_exec.sh find` and `cm_diff_scan.sh` on 0.27.0. Added a regression check in `scripts/tests/test_exec.sh`.
+
 ## [1.9.0] - 2026-12-10
 
 Works with CodeMender CLI 0.16.0 through 0.27.0 (0.27.0 recommended).
