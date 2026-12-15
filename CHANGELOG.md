@@ -2,6 +2,18 @@
 
 All notable changes to the `codemender-security` community plugin are documented in this file.
 
+## [1.10.0] - 2026-12-15
+
+Works with CodeMender CLI 0.16.0 through 0.28.0 (0.28.0 recommended).
+
+### CodeMender 0.28.0 Support
+- **Config checker (`cm_config_check.sh`)**: Accepts `0.28.0`'s new `project_name` top-level key and warns when `scan.extensions.include` contains sensitive secret extensions (`.env`, `.pem`, `.key`, `.p12`, `.pfx`, `.crt`, `.credentials`), which `cm 0.28.0+` blocks in project-scoped `.codemender/config.yaml`. Added scenario 9 in `scripts/tests/test_config_check.sh`.
+- **CLI, config, finding references & skills (`cli_reference.md`, `config_schema.md`, `finding_format.md`, `SKILL.md`s, `README.md`)**:
+  - Documented `cm report` `0.28.0` query and dashboard upgrades (`--project` / `--repo`, `--file`, `--since`, `--first-seen-since`, `--confidence`, `--title`, `--group-by`, `--runs`, `--history`, `--wide`, `--output`, enriched CSV/SARIF provenance, and the interactive HTML dashboard).
+  - Documented `cm report import` opt-in exclusion filters (`--exclude`, `--ignore-file`, `--use-cmignore`, `--project`, and `--format json` `skipped_count`/`excluded_count`/`skipped[]` fields), `--project` attribution on `cm find`/`verify`/`fix`/`session list`, and `runs.json` in `cm support-bundle`.
+  - Documented `0.28.0` hardened execution sandbox & workspace path protections (upgrade recommended), server `RetryInfo` backoff, `agentregistry.googleapis.com` + Management boundary first-time project activation prerequisites, and corrected `cm_exec.sh` doc wording (`HOME=${REAL_HOME}` + `CM_HOME=${PROJECT_ROOT}/.codemender`).
+- Observed behaviors re-checked on 0.28.0: unknown keys in the user `config.yaml` still aren't flagged by `cm init --verify`, `cm fix --export` still isn't implemented, the `--architecture` example in `cm verify --help` is still an unknown flag, and `cm 0.28.0 init --project` still lists `vcs.type` and `security.trust_repo_instructions` under `[block]`.
+
 ## [1.9.1] - 2026-12-14
 
 Works with CodeMender CLI 0.16.0 through 0.27.0 (0.27.0 recommended).

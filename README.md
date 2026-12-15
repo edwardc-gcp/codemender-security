@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > **CodeMender Public Preview Access**: Access to the Google Cloud CodeMender (`cm`) API and artifacts is currently in **Public Preview** (contact your Google Cloud representative for project allowlisting). Ensure your Google Cloud account is authenticated and associated with an authorized project where the Agent Platform API (`aiplatform.googleapis.com`) is enabled before running scans.
 
-The `codemender-security` plugin equips AI coding agents with autonomous security auditing, exploit verification, and context-aware patch remediation powered by **Google Cloud CodeMender (`cm`) 0.16.0 or later** (0.27.0 recommended for hardened execution sandbox protections; at least 0.20.0, which no longer reports zero findings for directories it can't read) on Google Cloud's Gemini platform.
+The `codemender-security` plugin equips AI coding agents with autonomous security auditing, exploit verification, and context-aware patch remediation powered by **Google Cloud CodeMender (`cm`) 0.16.0 or later** (0.28.0 recommended for hardened execution sandbox and workspace path protections, upgraded `cm report` filtering/runs/HTML dashboard, and `cm report import` exclusion filters; at least 0.20.0, which no longer reports zero findings for directories it can't read) on Google Cloud's Gemini platform.
 
 Built on the open [Agent Plugins specification](https://agent-plugins.org/), this plugin bundles curated Agent Skills, safety guardrails, and operational runbooks for **Google Antigravity**, **Anthropic Claude Code**, and **OpenAI Codex**.
 
@@ -56,9 +56,9 @@ Before using the plugin, ensure your environment meets the following requirement
 1. **Google Cloud Project, APIs & IAM Roles**:
    Enable the required Google Cloud APIs and ensure your account has the **Agent Platform User** (`roles/aiplatform.user`) and **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`, already included in Owner/Editor) IAM roles on an allowlisted Public Preview project:
    ```bash
-   gcloud services enable aiplatform.googleapis.com cloudresourcemanager.googleapis.com serviceusage.googleapis.com
+   gcloud services enable aiplatform.googleapis.com cloudresourcemanager.googleapis.com serviceusage.googleapis.com agentregistry.googleapis.com
    ```
-   *(Note: On your very first run in a newly provisioned project, the backend may return `Resource setup has just started. Please try again shortly.` Wait 1–2 minutes and retry.)*
+   *(Note: When activating CodeMender for the first time in a standalone project that does not belong to an App Hub host project or app-enabled folder, create an `agent-management` capability configuration with `gcloud resource-manager capability-configs create agent-mgmt --project=PROJECT_NUMBER --types=agent-management --management-project=projects/PROJECT_NUMBER --display-name="Agent Management"`, which also enables `agentregistry.googleapis.com`. On the very first run, the backend may return `Resource setup has just started. Please try again shortly.`—wait 1–2 minutes and retry.)*
 
 2. **Google Cloud Application Default Credentials (ADC)**:
    Authenticate your local development machine with Google Cloud:
@@ -97,7 +97,7 @@ Before using the plugin, ensure your environment meets the following requirement
 - **[`hooks.json`](./hooks.json), [`hooks/hooks.json`](./hooks/hooks.json) & [`pre_tool_guard.sh`](./scripts/pre_tool_guard.sh)** *(Deterministic `PreToolUse` Interceptor)*:
   Pure-Bash runtime hook (`<2ms` fast-path) that intercepts shell commands before execution—blocking unwrapped stateful `cm` subcommands and `cm init -y` while enforcing interactive confirmation (`force_ask`) for `install_cm.sh`, `cm update`, `cm_git_hook.sh install`, and every flag that turns off a safety boundary (`--sandbox=false` in any spelling, `--allow-all-paths`, `--allow-all-commands`, and the older `--unrestricted`). Antigravity loads `hooks.json`; Claude Code and Codex load `hooks/hooks.json`.
 - **[`cm_exec.sh`](./scripts/cm_exec.sh)** *(Stateless Workspace Wrapper)*:
-  Runs `cm` with `HOME` and `CM_HOME` scoped to the repository (`.codemender/`), forwards `GIT_CONFIG_GLOBAL`, `CLOUDSDK_CONFIG`, Application Default Credentials, and `GOOGLE_CLOUD_PROJECT`, blocks `cm init -y` and `.codemender/config.yaml` overwrites, and registers CodeMender's runtime paths (`.codemender/`, `.cm_project`, `.exploit/`, caches) in `.git/info/exclude`.
+  Runs `cm` with `HOME` kept at your real home directory (satisfying `cm 0.27.0+` workspace root safety checks) and `CM_HOME` scoped to the repository (`.codemender/`), forwards `GIT_CONFIG_GLOBAL`, `CLOUDSDK_CONFIG`, Application Default Credentials, and `GOOGLE_CLOUD_PROJECT`, blocks `cm init -y` and `.codemender/config.yaml` overwrites, and registers CodeMender's runtime paths (`.codemender/`, `.cm_project`, `.exploit/`, caches) in `.git/info/exclude`.
 - **[`cm_diff_scan.sh`](./scripts/cm_diff_scan.sh)** *(Local Change Scanner)*:
   Runs CodeMender diff mode on your working tree, staged changes, branch, or last commit; includes untracked source files (which `cm find --diff` alone ignores) through a temporary `git add -N`; skips the scan when no source file changed; previews the scope at no cost with `--dry-run` (CodeMender 0.18.0), never recording a preview as a result; passes extra `cm find` flags after `--` (but refuses the ones that turn off a safety boundary, and the ones that would turn the scan into a preview or an interactive session); and exits `0` clean / `1` blocking findings / `2` error or incomplete scan (including CodeMender 0.22.0 `--duration` and stall-detection stops), with a hint for setup and capacity exit codes (`10`–`60`) and cm's own message for other failures.
 - **[`cm_git_hook.sh`](./scripts/cm_git_hook.sh)** *(Opt-In Git Hook)*:

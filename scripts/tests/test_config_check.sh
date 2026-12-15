@@ -158,4 +158,15 @@ EOF
 [ "${RC}" -eq 0 ] || fail "0.23/0.27 keys: expected exit 0, got ${RC}: ${OUT}"
 expect_out "security.trust_repo_instructions: loads repo-root AGENTS.md into cm fix context" "0.23/0.27 keys"
 
-echo "✅ cm_config_check.sh tests passed (8 scenarios: template, undocumented keys, inline maps, custom VCS, missing file, 0.17/0.22 keys, duration validation, 0.23-0.27 keys)"
+# 9. cm 0.28.0 keys & checks: project_name accepted silently; sensitive secret extensions in scan.extensions.include warned.
+check <<'EOF'
+project_name: "acme/billing-api"
+scan:
+  extensions:
+    include: [".py", ".env", ".pem"]
+EOF
+[ "${RC}" -eq 0 ] || fail "0.28 keys: expected exit 0, got ${RC}: ${OUT}"
+! printf '%s\n' "${OUT}" | grep -q "project_name" || fail "0.28 keys: project_name should be accepted silently: ${OUT}"
+expect_out "contains sensitive secret extension(s) (.env, .pem)" "0.28 secret extensions"
+
+echo "✅ cm_config_check.sh tests passed (9 scenarios: template, undocumented keys, inline maps, custom VCS, missing file, 0.17/0.22 keys, duration validation, 0.23-0.27 keys, 0.28 project_name & secret extensions)"

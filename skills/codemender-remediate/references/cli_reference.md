@@ -1,6 +1,6 @@
-# CodeMender CLI Command Reference (cm 0.27.0)
+# CodeMender CLI Command Reference (cm 0.28.0)
 
-Every public `cm` command, flag, environment variable, and runtime limit of **CodeMender CLI 0.27.0**, with notes where earlier releases (0.16.0 through 0.26.0) differ. Sources: the `--help` output, the `cm init` / `cm init --project` templates, the public CodeMender docs and release notes, and test runs of the public CLI (marked "observed"). Nothing here comes from internal or undocumented sources. Print the installed version with `cm --version` (there is no `cm version` subcommand).
+Every public `cm` command, flag, environment variable, and runtime limit of **CodeMender CLI 0.28.0**, with notes where earlier releases (0.16.0 through 0.27.0) differ. Sources: the `--help` output, the `cm init` / `cm init --project` templates, the public CodeMender docs and release notes, and test runs of the public CLI (marked "observed"). Nothing here comes from internal or undocumented sources. Print the installed version with `cm --version` (there is no `cm version` subcommand).
 
 Examples show bare `cm` for readability. In an agent session, run every stateful subcommand through `cm_exec.sh` (Section 1). For `config.yaml` keys, see `config_schema.md`.
 
@@ -17,7 +17,7 @@ bash "<skill-dir>/scripts/cm_exec.sh" <subcommand> [args...]
 ```
 
 On every call, the wrapper:
-* Sets `HOME` and `CM_HOME` to the repository (`${PROJECT_ROOT}/.codemender`), so each repository keeps its own config, command policy, `state.db`, and logs, and concurrent projects never share `~/.codemender`.
+* Keeps `HOME` at the user's real home directory (`cm 0.27.0+` refuses scans when `project_root == $HOME`) and sets `CM_HOME` to `${PROJECT_ROOT}/.codemender`, so each repository keeps its own config, command policy, `state.db`, and logs, and concurrent projects never share `~/.codemender`.
 * Forwards the real `~/.gitconfig`, the gcloud config, `GOOGLE_APPLICATION_CREDENTIALS` (the variable when set, else the ADC file), and `GOOGLE_CLOUD_PROJECT` (else the gcloud default project).
 * Adds `.codemender/`, `.cm_project`, `.exploit/`, toolchain caches, and the plugin's SARIF files to `.git/info/exclude`, so a `git clean -fd` inside `cm fix` and a later `git add -A` never touch them.
 * Refuses `-y`/`--yes` on `cm init`, and skips `cm init` when `.codemender/config.yaml` already exists (`cm init --verify` always runs, because it only reads).
@@ -81,6 +81,7 @@ When none applies and no one can answer (for example in CI without a terminal), 
 | `--duration <dur>` | `0s` | all | 0.22.0 (alias `--timeout`; or `CM_DURATION`, or `execution.duration`): wall-clock cap such as `15m` or `1h` (`0s` = unlimited). Saves findings found so far and exits `1` when a `--diff` scan matches `--fail-on`, or `50` otherwise. |
 | `--format <fmt>` | `table` | all | `json` for scripts, `sarif` (SARIF v2.1.0) for code scanning, `csv` (0.22.0) for spreadsheets. When stopped by `--duration` or stall detection (0.22.0), `json` emits `{"incomplete": true, "limit_reason": "duration"\|"stalled", "unanalyzed_files": [...], "findings": [...]}` and `sarif` sets `executionSuccessful: false` (`CMOC-INCOMPLETE-SCAN`). |
 | `--output <file>` | stdout | all | The report should go to a file (written for every mode since 0.12.0). |
+| `--project <name>` | auto | all | 0.28.0: project/repository name tag recorded for local reporting (overrides `project_name` in `.codemender/config.yaml` and Git remote derivation). |
 | `--dry-run` | off | all | 0.18.0: you want to see the detected architecture and the candidate scan scope first, at no cost: no scan session, 0 tokens, exit `0` (observed). `--output` then gets a JSON preview object, not findings. For a diff scope, use `cm_diff_scan.sh --dry-run`. Can't be combined with `--validate`. |
 | `--validate` | off | all | 0.18.0: a person at a terminal wants to confirm or refine the detected architecture and security context before the scan. Interactive, so not for agent runs (`cm_diff_scan.sh` refuses it). Can't be combined with `--dry-run`. |
 | `-y, --yes` | off | all | Always in agent and CI runs. |
@@ -164,6 +165,7 @@ cm find . --diff=origin/main --fail-on=CRITICAL,HIGH --fail-on-truncation --form
 | `-c, --context <text>` | none | Steers the agent, for example toward one request path or a multi-tenant boundary. |
 | `--model <name>` | `gemini-3.8-flash` | Model for the verification agent. The docs say `cm verify` works best with a cyber model, if the project has one through the Fairwind Program (Section 10). |
 | `--no-reset` | off | Suppresses all workspace resets. **Always pass it**: with it, cm leaves uncommitted and untracked code untouched (observed with 0.16.0). |
+| `--project <name>` | auto | 0.28.0: project/repository name tag for local reporting. |
 | `--skip-exploit-verification` | off | Marks high-confidence findings VERIFIED without re-running the exploit after the agent finishes (the agent still writes and runs one). |
 | `--duration <dur>` | `0s` | 0.22.0 (alias `--timeout`; or `CM_DURATION`, or `execution.duration`): wall-clock cap. If stopped before confirming exploitability, the finding stays `OPEN` (not `DISMISSED`) and `cm verify` exits `50`. |
 | `-y, --yes` | off | Skips the prompts for tool actions and PoC execution (which stay sandboxed unless you also pass `--sandbox=false`). |
@@ -174,7 +176,7 @@ cm find . --diff=origin/main --fail-on=CRITICAL,HIGH --fail-on-truncation --form
 | `cm verify <id> --no-reset -y` | **Tier 2**: also re-runs the exploit script after verification. |
 
 * Verification sets the status, for example to `VERIFIED` or `DISMISSED`. Since 0.17.0, an unexploitable verdict also updates the status instead of leaving the finding `OPEN` (release notes). Running `cm verify` again on a `DISMISSED` finding re-examines it and can restore it.
-* The `--architecture=3-1` example in `cm verify --help` is stale: cm 0.16.0 through 0.27.0 reject it as an unknown flag (observed).
+* The `--architecture=3-1` example in `cm verify --help` is stale: cm 0.16.0 through 0.28.0 reject it as an unknown flag (observed).
 * It finds code that moved since `cm find` and updates the finding's location.
 * Since 0.16.0 the agent writes its files only to `.exploit/` inside the project root; cm itself also appends `.exploit/` to the tracked `.gitignore`.
 * Since 0.21.0, the output of a proof of concept that fails to run (stdout and stderr) is kept, to help diagnose build failures, timeouts, and setup problems (release notes).
@@ -203,9 +205,10 @@ cm find . --diff=origin/main --fail-on=CRITICAL,HIGH --fail-on-truncation --form
 | `--model <name>` | `gemini-3.8-flash` | A stronger model (`gemini-4-argon`, `gemini-4-carbon`, `gemini-4-hydrogen`, or `gemini-4-neon`) for complex patches. |
 | `--no-cache` | off | Ignores cached patches and runs a fresh session, for example after a failed or unwanted patch. |
 | `--no-reset` | off | 0.17.0: skips the workspace reset before fixing. On git, model-fallback retries undo only the failed attempt's edits and keep pre-existing uncommitted and untracked files. `cm_remediate_loop.sh` passes it on 0.17.0 and later. |
+| `--project <name>` | auto | 0.28.0: project/repository name tag for local reporting. |
 | `--duration <dur>` | `0s` | 0.22.0 (alias `--timeout`; or `CM_DURATION`, or `execution.duration`): wall-clock cap. Gives a short grace turn; if finished there, runs build validation and exits `50`; if hard-cut off, reverts unvalidated working-tree edits, saves any in-progress diff as a `partial` patch (`cm report --patches`), and exits `50` (docs). |
 | `--trust-repo-instructions` | off | 0.25.0: loads repo-root `AGENTS.md` into fix context for **trusted first-party repositories** (or `CM_TRUST_REPO_INSTRUCTIONS=true`, or `security.trust_repo_instructions` in `~/.codemender/config.yaml`). Never enable on untrusted third-party repositories. |
-| `--export <session-id>` | none | **Not implemented in 0.16.0 through 0.27.0** (observed): it only prints `Exporting patch from session ... (not yet implemented)` and exits `0`. See generated patches with `cm report --patches` instead. |
+| `--export <session-id>` | none | **Not implemented in 0.16.0 through 0.28.0** (observed): it only prints `Exporting patch from session ... (not yet implemented)` and exits `0`. See generated patches with `cm report --patches` instead. |
 | `-y, --yes` | off | Auto-approves file writes and command prompts (otherwise each one prompts, unless turned off in `config.yaml`). |
 
 How it validates a patch: it generates a candidate, applies it to a sandboxed copy, runs `build.command`, re-runs the verified PoC, and then applies the patch to your workspace. Since 0.21.0, with the sandbox on (the default), `build.command` runs inside the sandbox (release notes), with the limits in Section 13; `cm fix` then refreshes the stored patch diff, and when the sandbox fails mid-run it retries the patch generation in a fresh one. 0.20.0 fixed patch application on large repositories and with mixed LF and CRLF line endings. Since 0.12.0 it won't modify CI/CD pipelines, static analysis configs, build definitions, or repository configuration files outside the finding's scope; since 0.17.0 the agent gets the finding's exact line range. Through `cm_remediate_loop.sh`, pass these flags after `--` (for example `-- --model gemini-4-argon --no-cache`).
@@ -241,12 +244,23 @@ The commands come from `vcs.type` (git and mercurial auto-populate them) or `vcs
 
 | Flag | Default | Effect |
 | :--- | :--- | :--- |
-| `[finding-id]` | all | A finding ID or prefix shows just that finding. |
-| `-f, --format <fmt>` | `table` | `table`, `json` (bare array, see `finding_format.md`), `sarif` (v2.1.0 with rule descriptors and repository-relative paths, for GitHub code scanning or Security Command Center), `csv` (0.22.0; cells starting with `=`, `+`, `-`, or `@` get a leading `'`), `html`, or `md` (GitHub-flavored Markdown). `--plain` removes UI emoji from `table`, `md`, and `html`. |
+| `[finding-id]` | all | A finding ID or prefix shows just that finding (with `--runs`, inspects a single logical run ID instead). |
+| `-f, --format <fmt>` | `table` | `table`, `json` (bare array, see `finding_format.md`), `sarif` (v2.1.0 with rule descriptors, repo-relative paths, and 0.28.0 project/run/occurrence provenance properties), `csv` (0.22.0; cells starting with `=`, `+`, `-`, or `@` get a leading `'`; 0.28.0 adds `project`, `run_id`, `first_seen_at`, `last_seen_at`, `seen_count`), `html` (0.28.0 adds interactive project/run filters, grouping, timelines, and Scan Runs table), or `md` (GitHub-flavored Markdown). `--plain` removes UI emoji from `table`, `md`, and `html`. |
 | `-o, --open` | off | Opens the HTML report in the default browser. |
+| `--output <path>` | stdout | 0.28.0: writes report output directly to `<path>` (`0600` permissions) instead of stdout. |
 | `--status <state>` | all | 0.20.0: `OPEN`, `VERIFIED`, `EXPLOIT_FAILED`, `FIXED`, `DISMISSED`, or `REOPENED`, in any letter case. `OPEN` matches every finding that isn't `FIXED` or `DISMISSED`, so it includes verified ones (observed). Up to 0.18.0 the help lists only `OPEN`, `FIXED`, `DISMISSED`, and `REOPENED`, and `VERIFIED` is rejected (observed with 0.16.0 and 0.17.0): find verified findings in `cm report -f json` by their `status` there. |
 | `--severity <level>` | all | `CRITICAL`, `HIGH`, `MEDIUM`, or `LOW`. |
-| `--session <id-prefix>` | all | Findings from one session. |
+| `--session <id-prefix>` | all | Findings from one session or logical run ID (prefix match). |
+| `--project <name>` (`--repo`) | all | 0.28.0: filter by project name (repeatable; `.` matches the current directory). When all matched findings belong to one project, the default table omits the Project column and shows a `Project:` header. |
+| `--file <pattern>` | all | 0.28.0: filter by file path substring or glob pattern. |
+| `--since <time>` | all | 0.28.0: filter by recency (last seen): duration (`24h`, `7d`, `2w`), date (`YYYY-MM-DD`), or RFC3339. |
+| `--first-seen-since <time>` | all | 0.28.0: filter to net-new findings first seen at or after `<time>` (duration, date, or RFC3339). |
+| `--confidence <0-100>` | `0` | 0.28.0: minimum finding confidence score. |
+| `--title <text>` | all | 0.28.0: case-insensitive finding title substring filter. |
+| `--group-by <key>` | none | 0.28.0: group findings by `session`, `file`, `severity`, or `project`. |
+| `--runs` | off | 0.28.0: list logical scan/command runs, or inspect a single run when `[id]` is provided (supports `table`, `json`, `md`). |
+| `--history` | off | 0.28.0: show cross-run occurrence timelines for matched findings. |
+| `--wide` | off | 0.28.0: show untruncated columns, Project column, full timestamps, and seen counts. |
 | `--sort <order>` | `severity` | `severity` or `time`. |
 | `--patches` | off | Includes the full unified diffs of generated fixes. |
 | `--artifacts` | off | Lists captured agent-generated files (logs, exploit scripts). |
@@ -256,8 +270,12 @@ The commands come from `vcs.type` (git and mercurial auto-populate them) or `vcs
 | Flag | Effect |
 | :--- | :--- |
 | `-f, --file <path>` | Simple JSON, SARIF 2.1.0, or CSV (0.22.0: header row with `file_path` and at least one other finding column; a leading `'` from CSV export is removed) from other scanners (Wiz, Semgrep, CodeQL, Snyk). Since 0.25.0, external triage and remediation metadata (`source_id`, `scanner`, `scanner_severity`, `labels`, `triage_status`, `remediation`, `suppression_guidance`, `vuln_id`, and `INFO` severity) is preserved in the finding analysis and forwarded to `cm fix`. See `finding_format.md` for the JSON schema. |
-| `--format <fmt>` | 0.25.0: output format `text` (default) or `json`. With `--format json`, warnings go to stderr and stdout emits a structured mapping from each input finding's 0-based `input_index` and external `source_id` to its persisted CodeMender `finding_id` and `status` for CI/CD correlation. |
+| `--format <fmt>` | 0.25.0: output format `text` (default) or `json`. With `--format json`, warnings go to stderr and stdout emits a structured mapping from each input finding's 0-based `input_index` and external `source_id` to its persisted CodeMender `finding_id` and `status` for CI/CD correlation (0.28.0 adds optional `skipped_count`, `excluded_count`, and `skipped[]` when exclusion filters drop findings, exiting `0` with `session_id: ""` if all valid findings are excluded). |
 | `-p, --project-dir <dir>` | Resolves relative file paths against `<dir>`. |
+| `--project <name>` | 0.28.0: project/repository name tag for imported findings. |
+| `--exclude <glob>` | 0.28.0: opt-in path exclusion relative to project root (repeatable; supports `**`, trailing `/` for directories, and `!` negation). |
+| `--ignore-file <path>` | 0.28.0: load exclusion patterns from an ignore file relative to CWD (repeatable; fails if missing; `.dockerignore` uses Docker root-anchoring, other files use gitignore matching; repo-local files scope to their directory). |
+| `--use-cmignore` | 0.28.0: apply `<project-dir>/.cmignore` using gitignore-style matching if present (skips silently if absent; broader than `cm find`; blocked with exit `20` when `--no-project-config` or `CM_IGNORE_PROJECT_CONFIG=true` is set). |
 | (no `--file`) | Interactive wizard: enter path, line, severity, and description per finding; `q` finishes. |
 
 Imported findings start as `OPEN` and can go straight to `cm verify` or `cm fix`. Since 0.17.0, findings without location data are imported as file-level findings instead of pointing at the first line; since 0.22.0, importing the same report more than once no longer creates duplicate findings (release notes).
@@ -281,7 +299,7 @@ Every scan, verification, and fix is a session in `state.db`. Statuses: `RUNNING
 
 | Command | Effect |
 | :--- | :--- |
-| `cm session list` | Lists sessions with type, status, target, creation time, and whether they can be resumed. |
+| `cm session list [--project <name>]` | Lists sessions with type, status, target, creation time, and whether they can be resumed (0.28.0 adds `--project`, with `.` matching the current directory). |
 | `cm session resume <id>` | Reconnects to a running or waiting session (for example after `Ctrl+C` or a network drop) and continues from the latest checkpoint. `-y` also accepts resuming with a backend or location that differs from the current settings; `--duration` (`--timeout`, 0.22.0) and the safety-boundary flags (Section 2) apply here too. |
 | `cm session cancel <id>` | Stops a running session and its server-side compute (ID prefixes are accepted); since 0.17.0 it goes to the session's original region. |
 
@@ -302,14 +320,14 @@ Exit codes: `0` healthy, `10` credentials (no valid token, or `401`), `20` confi
 
 ### `cm init`, `cm init --project`, and `cm init --verify`
 * `cm init` creates the CodeMender home (`$CM_HOME`, else `~/.codemender`) with `config.yaml`, `logs/`, `backups/`, `patches/`, and, since 0.17.0, a commented-out `command_policy.yaml` template; `state.db` appears on first use. Through `cm_exec.sh`, never with `-y`.
-* `cm init --project [path]` (0.23.0): creates a repository-scoped `.codemender/config.yaml` meant to be committed to version control and overlaid onto `~/.codemender/config.yaml` with directional security merge rules (`config_schema.md` Section 1d). Because `cm_exec.sh` scopes `HOME` and `CM_HOME` to the repository itself, `cm init --project` refuses to run inside the global workspace parent (observed on 0.25.0–0.27.0); use `cm_exec.sh init` in plugin sessions.
-* `cm init --verify` changes nothing and checks the workspace directory, config file, config parsing, active project overrides / blocked fields (0.23.0), server, server connectivity (skipped on the default transport), build command, VCS type, and state database (observed). It reports a failure when no config exists yet or the YAML doesn't parse (for example a duplicated key), and it still doesn't flag unknown keys in the user config (observed with 0.16.0 through 0.27.0): use `cm_config_check.sh` for that.
+* `cm init --project [path]` (0.23.0): creates a repository-scoped `.codemender/config.yaml` meant to be committed to version control and overlaid onto `~/.codemender/config.yaml` with directional security merge rules (`config_schema.md` Section 1d). Because `cm_exec.sh` sets `CM_HOME` to `${PROJECT_ROOT}/.codemender`, `cm init --project` refuses to run inside the global workspace parent (observed on 0.25.0–0.28.0); use `cm_exec.sh init` in plugin sessions.
+* `cm init --verify` changes nothing and checks the workspace directory, config file, config parsing, active project overrides / blocked fields (0.23.0), server, server connectivity (skipped on the default transport), build command, VCS type, and state database (observed). It reports a failure when no config exists yet or the YAML doesn't parse (for example a duplicated key), and it still doesn't flag unknown keys in the user config (observed with 0.16.0 through 0.28.0): use `cm_config_check.sh` for that.
 
 ### `cm support-bundle` (0.17.0)
 Collects diagnostic data for a support case into a `.tar.gz` archive (default `./cm-support-bundle-<timestamp>.tar.gz`). Nothing is uploaded: you review the archive and attach it yourself.
-* By default it leaves out source code, diffs, and tool inputs and outputs: it contains `manifest.json` (CLI version, OS, what was collected), `environment.json` (`CM_*` variables, project and proxy settings), `health.json` (the `cm health` results), `config.yaml` and the command policy (plus redacted `.codemender/config.yaml`, `.codemender/command_policy.yaml`, and `project/overrides.json` since 0.23.0), `sessions.json` (status, model, and target of the selected sessions), and `logs/sessions/` (per-turn timing, token usage, and tool call names and durations). Session data can still contain paths, `cm` command arguments, finding titles, and tool error messages; since 0.25.0, the home directory path is replaced with `~` in every file.
+* By default it leaves out source code, diffs, and tool inputs and outputs: it contains `manifest.json` (CLI version, OS, what was collected), `environment.json` (`CM_*` variables, project and proxy settings), `health.json` (the `cm health` results), `config.yaml` and the command policy (plus redacted `.codemender/config.yaml`, `.codemender/command_policy.yaml`, and `project/overrides.json` since 0.23.0), `sessions.json` (status, model, and target of the selected sessions), `runs.json` (0.28.0: logical run summaries, coverage counts, and config snapshots), and `logs/sessions/` (per-turn timing, token usage, and tool call names and durations). Session data can still contain paths, `cm` command arguments, finding titles, and tool error messages; since 0.25.0, the home directory path is replaced with `~` in every file.
 * `--include-content` also adds findings, patches, and the CLI debug logs, which can contain source code: **ask the user first**, and have them review the archive before sharing it.
-* `--session <id>` (repeatable, prefix match, includes the child sessions of deep and diff scans), `--since <duration>` (default `72h`, without `--session`), `-o, --output <path>`, `--skip-health` (no endpoint contact).
+* `--session <id>` (repeatable, prefix match, includes the child sessions of deep and diff scans; 0.28.0 also accepts logical run IDs), `--since <duration>` (default `72h`, without `--session`), `-o, --output <path>`, `--skip-health` (no endpoint contact).
 * Access tokens, API keys, private keys, authorization headers, and (broadened in 0.25.0) fields and variables named like tokens, secrets, keys, or passwords are redacted. The archive keeps the `~/.codemender` layout, so `CM_HOME=<extracted dir> cm stats --session <id>` works on it.
 
 ### `cm clean`
@@ -342,7 +360,7 @@ Prints a shell completion script.
 
 Deprecated models work for active projects until their retirement date; after that, requests that use them fail. `cm find`, `cm verify`, and `cm fix` accept `--model`. Since the 0.18.0 docs, `config.yaml` doesn't set the model: pass `--model` on the command line (the plugin always does, so the model choice is explicit in every run). `cm verify` works best with a cyber model: with access through the Fairwind Program, pass one with `--model`, for example `--model gemini-3.8-flash-cyber` (docs).
 
-`cm models` lists the models that the CLI offers, marking the default and the allowlist-only ones (observed with 0.27.0: `gemini-3.1-pro-preview`, `gemini-3.5-flash`, `gemini-3.7-flash`, `gemini-3.8-flash (default)`, `gemini-4-argon`, `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-3.8-flash-cyber (allowlist only)`, `gemini-4-argon-cyber-permissive (allowlist only)`, and `gemini-4-carbon-cyber-permissive (allowlist only)`). The name given to `--model` isn't checked before a session starts (observed: `cm find --dry-run` accepts any name).
+`cm models` lists the models that the CLI offers, marking the default and the allowlist-only ones (observed with 0.28.0: `gemini-3.1-pro-preview`, `gemini-3.5-flash`, `gemini-3.7-flash`, `gemini-3.8-flash (default)`, `gemini-4-argon`, `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-3.8-flash-cyber (allowlist only)`, `gemini-4-argon-cyber-permissive (allowlist only)`, and `gemini-4-carbon-cyber-permissive (allowlist only)`). The name given to `--model` isn't checked before a session starts (observed: `cm find --dry-run` accepts any name).
 
 ---
 
@@ -397,7 +415,7 @@ In the repository: `.cm_project` (project marker; keep it out of commits), `.exp
 * **Agent shell commands** (`run_command`, used by `verify`, `fix`, quick and diff scans, and `find --enable-bash` deep scans): 120 seconds by default, 300 seconds at most (release notes 0.16.0).
 * **File reads**: at most 256 KiB per turn, with pagination for larger files.
 * **Diff scans**: each file job times out after `--diff-job-timeout` (10 minutes, scaled up for large files).
-* **Sandbox filesystem**: agent tools stay inside the allowed directories (the project root and `project_paths`); writes outside them go to a temporary in-memory filesystem, and the host `/tmp` is always blocked (even if listed in `project_paths`). During `cm find`, the workspace and allowed roots are mounted read-only, so commands can write only to the session's artifacts directory. Since 0.17.0, `.git/hooks`, `.git/config`, `.hg/hgrc`, and `.codemender` are always read-only, and agent file tools can't write to `.git`, `.hg`, or `.codemender`. Since 0.25.0, CodeMender also mounts repository VCS metadata, runtime dependency environments, and auto-executing build configurations as read-only and hardens delimiter sanitization in untrusted tool outputs; 0.27.0 further hardened execution sandbox protections during workspace analysis (upgrade recommended; 0.26.0 also fixed wrong-backend selection when server configuration could not be retrieved).
+* **Sandbox filesystem**: agent tools stay inside the allowed directories (the project root and `project_paths`); writes outside them go to a temporary in-memory filesystem, and the host `/tmp` is always blocked (even if listed in `project_paths`). During `cm find`, the workspace and allowed roots are mounted read-only, so commands can write only to the session's artifacts directory. Since 0.17.0, `.git/hooks`, `.git/config`, `.hg/hgrc`, and `.codemender` are always read-only, and agent file tools can't write to `.git`, `.hg`, or `.codemender`. Since 0.25.0, CodeMender also mounts repository VCS metadata, runtime dependency environments, and auto-executing build configurations as read-only and hardens delimiter sanitization in untrusted tool outputs; 0.27.0 and 0.28.0 further hardened execution sandbox and workspace path protections across scanning, verification, and remediation (upgrade recommended; 0.26.0 fixed wrong-backend selection when server configuration could not be retrieved, and 0.28.0 respects server `RetryInfo` backoff across CLI commands and session polling and fixes uncaught socket errors on termination/OOM).
 * **Sandbox credentials** (0.17.0 docs): common credential directories (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gcloud`, `~/.config/gh`, `~/.kube`, `~/.docker`, and others) are excluded, and environment variables that match secret patterns (`*_TOKEN`, `*_SECRET`, `*_KEY`, `*_PASSWORD`, `*_CREDENTIALS`, and similar) are removed before commands run. A build or exploit that needs them fails inside the sandbox.
 * **Sandbox network**: outbound network is blocked unless `sandbox.network.profile: permissive-open`. Linux uses namespaces and seccomp (`exebox`), macOS uses `sandbox-exec` (Seatbelt), and Windows uses AppContainer (experimental).
 * **Sandboxed builds** (0.21.0): `cm build` and the build validation in `cm fix` run `build.command` inside the sandbox (release notes). Observed with `cm build`: the repository is writable (build output such as `build/` is written), writes elsewhere fail with `Read-only file system`, the host `/tmp` isn't written, there's no network, a Node.js installed under the home directory still ran (host toolchains are mounted read-only, release notes), and reading `.npmrc` is denied (`sandbox: denied read <repo>/.npmrc`, harmless when the build needs no registry credentials). Caches start empty (Section 11), so the build must find its dependencies in the project: `node_modules/` works (observed with OWASP Juice Shop), but Go modules outside the project fail with `module lookup disabled by GOPROXY=off` even when they're in the host's module cache (observed), so vendor them (`go mod vendor`).

@@ -125,20 +125,20 @@ Through `cm_exec.sh`, which reads the repository's own state:
 | Need | Command |
 | :--- | :--- |
 | Preflight before long runs or in CI | `cm_exec.sh health --strict --json` (on cm 0.27.0+, `--strict` enforces Layer 4 IAM checks on `iapi` and has no effect on `taskapi`) |
-| An interrupted run (network drop, `Ctrl+C`) | `cm_exec.sh session list`, then `cm_exec.sh session resume <id> -y` (within 7 days) |
+| An interrupted run (network drop, `Ctrl+C`) | `cm_exec.sh session list` (0.28.0 adds `--project <name>`), then `cm_exec.sh session resume <id> -y` (within 7 days) |
 | A run that must stop | `cm_exec.sh session cancel <id>` |
 | One finding, its patches, or its exploit artifacts | `cm_exec.sh report <id>`, `report --patches`, `report --artifacts` |
-| Filtered findings | `cm_exec.sh report --status OPEN --severity HIGH --sort time` (on cm 0.20.0 and later, `OPEN` matches every finding that isn't `FIXED` or `DISMISSED`, and `--status VERIFIED` or `EXPLOIT_FAILED` narrows it; up to 0.18.0, `--status` rejects `VERIFIED`: find those in `report -f json`) |
+| Filtered, grouped, or run-level reports | `cm_exec.sh report --status OPEN --severity HIGH --sort time` (on cm 0.20.0+, `OPEN` matches every finding that isn't `FIXED` or `DISMISSED`, and `--status VERIFIED` or `EXPLOIT_FAILED` narrows it; on cm 0.28.0+, filter/group with `--project`, `--file`, `--since`, `--first-seen-since`, `--confidence`, `--title`, `--group-by`, `--runs`, `--history`, `--wide`, and write directly with `--output <path>`) |
 | Token cost | `cm_exec.sh stats --since 24h`, `stats --session <id>`, `stats --json`, or `stats --jsonl` (cm 0.17.0: one JSON line for log pipelines) |
-| Diagnostics for a support case (cm 0.17.0) | `cm_exec.sh support-bundle --since 24h` (nothing is uploaded; add `--include-content` only with the user's consent, because it can contain source code) |
+| Diagnostics for a support case (cm 0.17.0) | `cm_exec.sh support-bundle --since 24h` (nothing is uploaded; 0.28.0 also collects `runs.json` and accepts run IDs in `--session`; add `--include-content` only with the user's consent, because it can contain source code) |
 | Config sanity after an edit | `cm_config_check.sh` and `cm_exec.sh init --verify` |
 
 ### Workflow C: Ingesting External Scanner Reports (`cm report import`)
-To verify findings from Wiz, CodeQL, Semgrep, Snyk, CSV exports, or custom auditors (see [references/finding_format.md](references/finding_format.md) for the Simple JSON schema; since cm 0.22.0 repeated imports are deduplicated, and since cm 0.25.0 external triage/remediation metadata is preserved for `cm fix` and `--format json` emits a `source_id` → `finding_id` mapping):
+To verify findings from Wiz, CodeQL, Semgrep, Snyk, CSV exports, or custom auditors (see [references/finding_format.md](references/finding_format.md) for the Simple JSON schema; since cm 0.22.0 repeated imports are deduplicated, since cm 0.25.0 external triage/remediation metadata is preserved for `cm fix` and `--format json` emits a `source_id` → `finding_id` mapping, and since cm 0.28.0 `--exclude`, `--ignore-file`, and `--use-cmignore` filter out non-deployed or test-only paths):
 ```bash
 bash "<skill-dir>/scripts/cm_exec.sh" report import -f third-party-findings.json
-bash "<skill-dir>/scripts/cm_exec.sh" report import -f third-party-findings.json --format json   # cm 0.25.0+
-bash "<skill-dir>/scripts/cm_exec.sh" report import -f findings.sarif
+bash "<skill-dir>/scripts/cm_exec.sh" report import -f third-party-findings.json --format json --exclude "tests/**"   # cm 0.28.0+
+bash "<skill-dir>/scripts/cm_exec.sh" report import -f findings.sarif --ignore-file .dockerignore                   # cm 0.28.0+
 bash "<skill-dir>/scripts/cm_exec.sh" report import -f findings.csv   # cm 0.22.0+
 ```
 
@@ -148,7 +148,7 @@ Never leave `.codemender/config.yaml` at generic defaults when scanning speciali
 2. **Non-Standard Extensions**: Add `.vue`, `.svelte`, `.swift` to `scan.extensions.include` (add `.yaml`, `.yml`, `.sh` only when explicitly auditing deployment manifests; `.tf`, `.hcl`, and C++ headers such as `.hh` and `.hxx` are included by default in `v0.16.0`; never globally add `.json`).
 3. **Polyglot / Monorepo**: Populate `project_paths` with active microservice roots (e.g., `["./services/auth", "./services/billing"]`).
 4. **Compiler Search Loop (>60s inside `exebox`)**: When `cm` wastes turns searching for compilers inside `exebox`, set `build.command: "true"` for scanning and rely on outer-shell verification.
-5. **Check Every Edit**: cm (0.16.0 through 0.27.0) doesn't warn about unknown or misspelled keys in the user config. After editing the config, run both checks:
+5. **Check Every Edit**: cm (0.16.0 through 0.28.0) doesn't warn about unknown or misspelled keys in the user config. After editing the config, run both checks:
    ```bash
    bash "<skill-dir>/scripts/cm_config_check.sh"        # unknown keys, invalid values, risky settings
    bash "<skill-dir>/scripts/cm_exec.sh" init --verify  # YAML syntax, team_id, build command, VCS

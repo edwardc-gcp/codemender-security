@@ -63,12 +63,13 @@ Before reporting a vulnerability to the user:
 * **`vuln_id`** / **`vuln_type`**: The CWE identifier (e.g., `"CWE-89"`); older releases put the full CWE name in `vuln_type`.
 * **`start_line` / `end_line`**: 1-indexed line range of the vulnerable code.
 * **Diff scan titles**: Pre-existing findings in untouched code start with `[LEGACY / UNTOUCHED]` and never trigger `--fail-on`.
+* **0.28.0 reporting provenance**: CSV exports add `project`, `run_id`, `first_seen_at`, `last_seen_at`, and `seen_count` columns; SARIF exports embed project/run/occurrence provenance properties; and `cm report --runs` / `--history` / `--first-seen-since` query cross-run timelines.
 
 ---
 
-## 2b. Official `cm report import` Simple JSON Schema (cm 0.25.0+)
+## 2b. Official `cm report import` Simple JSON Schema (cm 0.25.0+ / 0.28.0+)
 
-When importing findings from external scanners via `cm report import -f findings.json`, use a JSON array of findings, as in the public import docs. A SARIF 2.1.0 report or a CSV file (cm 0.22.0: header row with `file_path` plus at least one other finding field, such as a `cm report --format csv` export) also works, and since cm 0.22.0 importing the same report more than once no longer creates duplicate findings. Since cm 0.25.0, CodeMender preserves external scanner triage and remediation metadata and forwards it to `cm fix`, and `cm report import --format json` prints a structured `input_index`/`source_id` → `finding_id` mapping on stdout (warnings go to stderr). Pass `-p <project-dir>` when relative `file_path` values aren't relative to the current directory:
+When importing findings from external scanners via `cm report import -f findings.json`, use a JSON array of findings, as in the public import docs. A SARIF 2.1.0 report or a CSV file (cm 0.22.0: header row with `file_path` plus at least one other finding field, such as a `cm report --format csv` export) also works, and since cm 0.22.0 importing the same report more than once no longer creates duplicate findings. Since cm 0.25.0, CodeMender preserves external scanner triage and remediation metadata and forwards it to `cm fix`, and `cm report import --format json` prints a structured `input_index`/`source_id` → `finding_id` mapping on stdout (warnings go to stderr). Since cm 0.28.0, pass `--project <name>` to tag imported findings and opt-in path filters (`--exclude <glob>`, `--ignore-file <path>`, or `--use-cmignore`) to skip non-deployed or test-only files; when filters drop findings, `--format json` includes `skipped_count`, `excluded_count`, and `skipped[]` (`category: "excluded"`, `rule`, `rule_source`) and exits `0` with `session_id: ""` if all valid findings are excluded. Pass `-p <project-dir>` when relative `file_path` values aren't relative to the current directory:
 
 ```json
 [

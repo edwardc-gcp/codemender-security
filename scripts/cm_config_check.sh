@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Checks .codemender/config.yaml against the documented keys, and for invalid or risky values.
 #
-# cm (0.16.0 through 0.27.0) doesn't warn about unknown or misspelled keys (`cm init --verify` still reports "Config loaded
+# cm (0.16.0 through 0.28.0) doesn't warn about unknown or misspelled keys (`cm init --verify` still reports "Config loaded
 # successfully"), and older docs used a few names that differ from the `cm init` template. Run this script after editing
 # the config, together with `cm_exec.sh init --verify` (which catches YAML syntax errors and an invalid team_id). The
-# schema comes only from the `cm init` template (0.17.0 through 0.27.0), the public CodeMender docs, and the release notes.
+# schema comes only from the `cm init` template (0.17.0 through 0.28.0), the public CodeMender docs, and the release notes.
 #
 # Usage: cm_config_check.sh [CONFIG_PATH]   (default: <repository root>/.codemender/config.yaml)
 # Exit codes: 0 = no problems (warnings and notes may be printed), 1 = problems found, 2 = file missing or unreadable.
@@ -31,13 +31,14 @@ import difflib, re, sys
 
 path = sys.argv[1]
 
-# Documented keys: the `cm init` / `cm init --project` templates (0.17.0 through 0.27.0), the public config docs,
+# Documented keys: the `cm init` / `cm init --project` templates (0.17.0 through 0.28.0), the public config docs,
 # and the release notes (scan.include_hidden).
 KNOWN = {
     "server": "any",  # template: `server: {}`; its comment says the built-in endpoint can be overridden here
     "location": "str",
     "kms_key": "str",
     "team_id": "str",
+    "project_name": "str",  # 0.28.0: human-readable project label for local reports and session lists
     "scan": "map", "scan.extensions": "map", "scan.extensions.include": "list", "scan.extensions.exclude": "list",
     "scan.exclude_dirs": "list", "scan.include_hidden": "bool", "scan.max_file_size_kb": "int", "scan.incremental": "bool",
     "project_paths": "list",
@@ -215,12 +216,18 @@ team = val("team_id")
 if team is not None and team != "" and not re.fullmatch(r"[A-Za-z0-9._-]{1,63}", team):
     problems.append((f"team_id (line {lines_of['team_id']})", "must be at most 63 characters from [A-Za-z0-9._-]"))
 
+SECRET_EXTS = {".env", ".pem", ".key", ".p12", ".pfx", ".crt", ".credentials"}
 for key in ("scan.extensions.include", "scan.extensions.exclude"):
     v = values.get(key)
     if isinstance(v, list):
         bad = [e for e in v if e and not e.startswith(".")]
         if bad:
             problems.append((f"{key} (line {lines_of[key]})", f"entries should start with a dot: {', '.join(bad)}"))
+        if key == "scan.extensions.include":
+            blocked = [e for e in v if e.lower() in SECRET_EXTS]
+            if blocked:
+                warnings.append((f"{key} (line {lines_of[key]})",
+                                 f"contains sensitive secret extension(s) ({', '.join(blocked)}), which cm 0.28.0+ blocks in project-scoped .codemender/config.yaml"))
 
 fmt = val("output.format")
 if fmt is not None and fmt not in ("table", "json", "sarif", "csv"):
